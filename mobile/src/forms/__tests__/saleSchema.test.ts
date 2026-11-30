@@ -39,11 +39,14 @@ describe('sale form', () => {
     [{ totalAmount: '0' }, 'Total price must be more than 0'],
     [{ totalAmount: '' }, 'Enter the total price'],
     [{ cashReceived: '-5' }, 'Enter a valid amount'],
-    [{ cashReceived: '6000', onlineReceived: '5000' }, 'cannot be more than the sale amount'],
   ])('rejects %p', (override, message) => {
     const result = saleFormSchema.safeParse({ ...base, ...override });
     expect(result.success).toBe(false);
     expect(JSON.stringify(result.error?.issues)).toContain(message);
+  });
+
+  it('lets a sale be paid above its amount (the extra pays old dues; the server caps it there)', () => {
+    expect(saleFormSchema.safeParse({ ...base, cashReceived: '6000', onlineReceived: '5000' }).success).toBe(true);
   });
 
   it('treats empty payments as zero (unpaid sale)', () => {

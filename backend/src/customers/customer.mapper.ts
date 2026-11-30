@@ -26,6 +26,16 @@ export function toCustomerStats(
   };
 }
 
+/**
+ * Old dues (the outstanding entered on the customer) still unpaid, in paise. They are paid by payments
+ * with no sale, and by money received with a sale above that sale's amount (one payment, kept on the sale).
+ */
+export function oldDuesLeftPaise(outstandingPaise: number, stats?: CustomerSalesStats, payments?: CustomerPaymentStats): number {
+  // A sale's remaining never goes below 0, so paid - (amount - remaining) is what was paid above its amount.
+  const paidAboveSales = (stats?.totalPaid ?? 0) - ((stats?.totalAmount ?? 0) - (stats?.remaining ?? 0));
+  return outstandingPaise - (payments ? payments.cashPaise + payments.onlinePaise : 0) - paidAboveSales;
+}
+
 export function toCustomerResponse(
   c: Customer,
   stats?: CustomerSalesStats,

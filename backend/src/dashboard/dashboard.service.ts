@@ -25,7 +25,8 @@ export class DashboardService {
       this.reports.summary(monthRange(day)),
       this.reports.currentOutstanding(),
       this.sales.recent(day, 8),
-      this.payments.recent(day, 5),
+      // More records than rows shown: the app joins the parts of one payment back together.
+      this.payments.recent(day, 25),
     ]);
     return {
       date: formatDateOnly(day),

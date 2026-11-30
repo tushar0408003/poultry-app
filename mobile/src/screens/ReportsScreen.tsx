@@ -154,6 +154,7 @@ function ReportBody({ report: r }: { report: Report }) {
 function change(pct: number | null, label: string): string {
   if (pct === null) return `New vs ${label}`;
   if (pct === 0) return `Same as ${label}`;
+  if (pct === -100) return 'None';
   return `${pct > 0 ? '▲' : '▼'} ${Math.abs(pct)}% vs ${label}`;
 }
 

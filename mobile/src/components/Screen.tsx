@@ -1,6 +1,6 @@
 import { useIsFocused } from '@react-navigation/native';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Keyboard, Platform, RefreshControl, ScrollView, ScrollViewInstance, StyleSheet, TextInput } from 'react-native';
+import { Keyboard, Platform, RefreshControl, ScrollView, ScrollViewInstance, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, spacing } from '../theme';
 
@@ -21,10 +21,13 @@ export function Screen({
   children,
   onRefresh,
   refreshing = false,
+  footer,
 }: {
   children: ReactNode;
   onRefresh?: () => void;
   refreshing?: boolean;
+  /** Pinned below the scrolling content and kept above the keyboard (e.g. a Save button). */
+  footer?: ReactNode;
 }) {
   const { bottom } = useSafeAreaInsets();
   const isFocused = useIsFocused();
@@ -32,6 +35,7 @@ export function Screen({
   const scrollY = useRef(0);
   const keyboardTop = useRef<number | null>(null);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const footerHeight = useRef(0);
 
   const reveal = useCallback(() => {
     // Wait a moment so the extra bottom padding is laid out before we scroll.
@@ -40,8 +44,13 @@ export function Screen({
       const input = TextInput.State.currentlyFocusedInput();
       if (top === null || !input) return;
       input.measureInWindow((_x, y, _w, height) => {
-        const overlap = y + height + REVEAL_MARGIN - top;
-        if (overlap > 0) scrollRef.current?.scrollTo({ y: scrollY.current + overlap, animated: true });
+        // A pinned footer sits on top of the keyboard, so inputs must clear it too.
+        const overlap = y + height + REVEAL_MARGIN - (top - footerHeight.current);
+        if (overlap > 0)
+          scrollRef.current?.scrollTo({
+            y: scrollY.current + overlap,
+            animated: true,
+          });
       });
     }, 60);
   }, []);
@@ -65,22 +74,36 @@ export function Screen({
     };
   }, [isFocused, reveal]);
 
+  const bottomSpace = keyboardHeight || bottom;
   return (
     <RevealContext.Provider value={reveal}>
-      <ScrollView
-        ref={scrollRef}
-        style={styles.flex}
-        contentContainerStyle={[styles.content, { paddingBottom: styles.content.paddingBottom + (keyboardHeight || bottom) }]}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        onScroll={(e) => {
-          scrollY.current = e.nativeEvent.contentOffset.y;
-        }}
-        scrollEventThrottle={16}
-        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
-      >
-        {children}
-      </ScrollView>
+      <View style={styles.flex}>
+        <ScrollView
+          ref={scrollRef}
+          style={styles.flex}
+          // With a footer, the footer takes the keyboard / nav-bar space instead.
+          contentContainerStyle={[styles.content, footer ? null : { paddingBottom: styles.content.paddingBottom + bottomSpace }]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          onScroll={(e) => {
+            scrollY.current = e.nativeEvent.contentOffset.y;
+          }}
+          scrollEventThrottle={16}
+          refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
+        >
+          {children}
+        </ScrollView>
+        {footer ? (
+          <View
+            style={[styles.footer, { paddingBottom: spacing.md + bottomSpace }]}
+            onLayout={(e) => {
+              footerHeight.current = e.nativeEvent.layout.height - bottomSpace;
+            }}
+          >
+            {footer}
+          </View>
+        ) : null}
+      </View>
     </RevealContext.Provider>
   );
 }
@@ -88,4 +111,12 @@ export function Screen({
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl * 2 },
+  footer: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    gap: spacing.sm,
+    backgroundColor: colors.background,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
 });

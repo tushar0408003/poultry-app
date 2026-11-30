@@ -9,14 +9,14 @@ import { colors, font, spacing } from '../theme';
 import { todayString } from '../utils/dates';
 import { paiseToINR, toPaise } from '../utils/money';
 
-function makeSchema(maxPaise: number, dueLabel: string) {
+function makeSchema(maxPaise: number, limitLabel: string) {
   return z.object({
     amount: z
       .string()
       .trim()
       .min(1, 'Enter the amount')
       .refine((v) => (toPaise(v) ?? 0) > 0, 'Enter a valid amount (up to 2 decimals)')
-      .refine((v) => (toPaise(v) ?? 0) <= maxPaise, `Amount cannot be more than the ${dueLabel.toLowerCase()} (${paiseToINR(maxPaise)})`),
+      .refine((v) => (toPaise(v) ?? 0) <= maxPaise, `Amount cannot be more than the ${limitLabel.toLowerCase()} (${paiseToINR(maxPaise)})`),
     paymentMode: z.enum(['CASH', 'ONLINE']),
     paymentDate: z.string(),
     transactionReference: z.string().trim().max(100),
@@ -33,6 +33,8 @@ export function PaymentForm({
   submitLabel = 'Save payment',
   dueLabel = 'Balance due',
   amountLabel = 'Amount received',
+  maxPaise = duePaise,
+  maxLabel,
 }: {
   duePaise: number;
   minimumDate?: string;
@@ -42,7 +44,12 @@ export function PaymentForm({
   /** Wording for paying a supplier instead of receiving from a customer. */
   dueLabel?: string;
   amountLabel?: string;
+  /** Most that may be paid, when more than `duePaise` is allowed (e.g. a sale plus the customer's other dues). */
+  maxPaise?: number;
+  /** Names that larger amount, e.g. "All dues". */
+  maxLabel?: string;
 }) {
+  const canPayMore = maxPaise > duePaise && !!maxLabel;
   const {
     control,
     handleSubmit,
@@ -50,7 +57,7 @@ export function PaymentForm({
 
     formState: { errors, isSubmitting },
   } = useForm<PaymentFormValues>({
-    resolver: zodResolver(makeSchema(duePaise, dueLabel)),
+    resolver: zodResolver(makeSchema(canPayMore ? maxPaise : duePaise, canPayMore ? maxLabel! : dueLabel)),
     defaultValues: { amount: '', paymentMode: 'CASH', paymentDate: todayString(), transactionReference: '' },
   });
   const mode = useWatch({ control, name: 'paymentMode' });
@@ -93,7 +100,13 @@ export function PaymentForm({
         />
       </Field>
       <View style={styles.chips}>
-        <Chip label="Full balance" onPress={() => setValue('amount', (duePaise / 100).toString(), { shouldValidate: true })} />
+        <Chip
+          label={canPayMore ? `This sale ${paiseToINR(duePaise)}` : 'Full balance'}
+          onPress={() => setValue('amount', (duePaise / 100).toString(), { shouldValidate: true })}
+        />
+        {canPayMore && (
+          <Chip label={`${maxLabel} ${paiseToINR(maxPaise)}`} onPress={() => setValue('amount', (maxPaise / 100).toString(), { shouldValidate: true })} />
+        )}
       </View>
 
       <Field label="Payment mode">
@@ -131,6 +144,14 @@ export function PaymentForm({
             )}
           />
         </Field>
+      )}
+
+      {canPayMore && amountPaise > duePaise && amountPaise <= maxPaise && (
+        <Text style={styles.after}>
+          Clears this sale ({paiseToINR(duePaise)}).{' '}
+          <Text style={{ color: colors.received, fontWeight: '700' }}>{paiseToINR(amountPaise - duePaise)}</Text> goes to old dues first, then the
+          oldest unpaid sales.
+        </Text>
       )}
 
       {amountPaise > 0 && amountPaise <= duePaise && (

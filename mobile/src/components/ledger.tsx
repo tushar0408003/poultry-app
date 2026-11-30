@@ -3,13 +3,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Payment, PaymentStatus, Sale } from '../api/types';
 import { colors, font, radius, spacing } from '../theme';
 import { formatDateShort } from '../utils/dates';
-import { formatINR, formatKg, paiseToINR, saleDuePaise } from '../utils/money';
-import { IconButton } from './ui';
+import { formatINR, formatKg, paiseToINR, saleDuePaise, salePaidPaise } from '../utils/money';
 
 const STATUS_STYLE: Record<PaymentStatus, { fg: string; bg: string; label: string }> = {
   PAID: { fg: colors.received, bg: colors.receivedBg, label: 'Paid' },
-  PARTIAL: { fg: colors.partial, bg: colors.partialBg, label: 'Partial' },
-  UNPAID: { fg: colors.danger, bg: colors.dangerBg, label: 'Unpaid' },
+  PARTIAL: { fg: colors.partial, bg: colors.partialBg, label: 'Part paid' },
+  // Orange, not red: money owed is normal business, red is kept for errors.
+  UNPAID: { fg: colors.due, bg: colors.dueBg, label: 'Due' },
 };
 
 export function StatusBadge({ status }: { status: PaymentStatus }) {
@@ -21,16 +21,14 @@ export function StatusBadge({ status }: { status: PaymentStatus }) {
   );
 }
 
-/** One sale in a list: customer, date, weight x rate, total, received, balance. */
+/** One sale in a list: customer (or date), weight, total and status; a part-paid sale also shows what is still due. */
 export function SaleRow({
   sale,
   onPress,
-  onEdit,
   showCustomer = true,
 }: {
   sale: Sale;
   onPress: () => void;
-  onEdit?: () => void;
   showCustomer?: boolean;
 }) {
   return (
@@ -42,26 +40,17 @@ export function SaleRow({
         <Text style={styles.amount}>{formatINR(sale.totalAmount)}</Text>
       </View>
       <View style={styles.rowTop}>
-        <View style={styles.weightLine}>
-          <Text style={styles.sub}>
-            {showCustomer ? `${formatDateShort(sale.saleDate)} · ` : ''}
-            {formatKg(sale.weight)}
-          </Text>
-          {onEdit && <IconButton icon="create-outline" label="Edit sale" color={colors.primary} onPress={onEdit} />}
-        </View>
+        <Text style={styles.sub}>
+          {showCustomer ? `${formatDateShort(sale.saleDate)} · ` : ''}
+          {formatKg(sale.weight)}
+        </Text>
         <StatusBadge status={sale.status} />
       </View>
-      <View style={styles.money}>
+      {sale.status === 'PARTIAL' && (
         <Text style={styles.moneyText}>
-          Cash <Text style={styles.green}>{formatINR(sale.cashReceived)}</Text>
+          {paiseToINR(salePaidPaise(sale))} received · <Text style={styles.due}>{paiseToINR(saleDuePaise(sale))} due</Text>
         </Text>
-        <Text style={styles.moneyText}>
-          Online <Text style={styles.green}>{formatINR(sale.onlineReceived)}</Text>
-        </Text>
-        <Text style={styles.moneyText}>
-          Due <Text style={saleDuePaise(sale) > 0 ? styles.due : styles.green}>{paiseToINR(saleDuePaise(sale))}</Text>
-        </Text>
-      </View>
+      )}
     </Pressable>
   );
 }
@@ -71,11 +60,12 @@ export function PaymentRow({
   showCustomer,
   onDelete,
 }: {
-  payment: Payment;
+  payment: Payment & { covers?: string | null; modeLabel?: string };
   showCustomer?: boolean;
   onDelete?: () => void;
 }) {
   const online = payment.paymentMode === 'ONLINE';
+  const mode = payment.modeLabel ?? (online ? 'Online' : 'Cash');
   return (
     <View style={styles.paymentRow}>
       <View style={[styles.modeIcon, { backgroundColor: online ? '#F4F3FF' : colors.receivedBg }]}>
@@ -83,14 +73,15 @@ export function PaymentRow({
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.rowTitle} numberOfLines={1}>
-          {showCustomer ? (payment.customer?.ownerName ?? 'Unknown customer') : online ? 'Online' : 'Cash'}
+          {showCustomer ? (payment.customer?.ownerName ?? 'Unknown customer') : mode}
         </Text>
         <Text style={styles.sub}>
           {formatDateShort(payment.paymentDate)}
-          {showCustomer ? ` · ${online ? 'Online' : 'Cash'}` : ''}
+          {showCustomer ? ` · ${mode}` : ''}
           {payment.source === 'SALE_ENTRY' ? ' · with sale' : ''}
           {payment.transactionReference ? ` · Ref ${payment.transactionReference}` : ''}
         </Text>
+        {payment.covers ? <Text style={styles.sub}>Paid {payment.covers}</Text> : null}
       </View>
       <Text style={[styles.amount, styles.green]}>+{formatINR(payment.amount)}</Text>
       {onDelete && (
@@ -110,8 +101,6 @@ const styles = StyleSheet.create({
   rowTitle: { fontSize: font.body + 1, fontWeight: '700', color: colors.text, flex: 1, marginRight: spacing.sm },
   amount: { fontSize: font.body + 1, fontWeight: '700', color: colors.text },
   sub: { fontSize: font.small, color: colors.textMuted, flex: 1 },
-  weightLine: { flex: 1, flexDirection: 'row', alignItems: 'center' },
-  money: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 },
   moneyText: { fontSize: font.small, color: colors.textMuted },
   green: { color: colors.received, fontWeight: '700' },
   due: { color: colors.due, fontWeight: '700' },

@@ -18,6 +18,7 @@ export function toPaymentResponse(p: Payment | PaymentWithCustomer): PaymentResp
     paymentDate: formatDateOnly(p.paymentDate),
     transactionReference: p.transactionReference ?? '',
     source: p.source,
+    receiptId: p.receiptId?.toString() ?? null,
     createdAt: p.createdAt,
   };
 }

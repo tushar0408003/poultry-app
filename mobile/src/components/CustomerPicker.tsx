@@ -6,9 +6,9 @@ import { errorMessage } from '../api/client';
 import { useCreateCustomer, useCustomers } from '../api/hooks';
 import type { CustomerSummary } from '../api/types';
 import { colors, font, radius, spacing, touch } from '../theme';
-import { formatINR } from '../utils/money';
+import { formatINR, toPaise } from '../utils/money';
 import { useDebounced } from '../utils/useDebounced';
-import { Banner, IconButton, Input } from './ui';
+import { Avatar, Banner, Button, Chip, Field, IconButton, Input } from './ui';
 
 /**
  * Select a customer with search, or add a new one by just typing their name —
@@ -19,31 +19,44 @@ export function CustomerPicker({
   onChange,
   error,
   placeholder = 'Select customer',
+  chip,
 }: {
   value: CustomerSummary | null;
   onChange: (c: CustomerSummary | null) => void;
   error?: boolean;
   placeholder?: string;
+  /** Filter chip with an x to clear, in place of the full-width box. */
+  chip?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const debounced = useDebounced(search);
   const { data, isFetching, error: loadError } = useCustomers(open ? debounced : undefined);
   const createCustomer = useCreateCustomer();
+  // Adding a new customer is a second step, so their old dues can be entered too.
+  const [adding, setAdding] = useState(false);
+  const [oldDues, setOldDues] = useState('');
+  const oldDuesInvalid = oldDues.trim() !== '' && toPaise(oldDues) === null;
 
   const typed = search.trim();
-  const exactMatch = data?.some((c) => c.ownerName.toLowerCase() === typed.toLowerCase());
+  const exact = data?.find((c) => c.ownerName.toLowerCase() === typed.toLowerCase());
+  const exactMatch = !!exact;
+  // What the keyboard's Enter key picks: the exact name, else the only result. Never guesses between several.
+  const enterPick = typed && debounced === search && !isFetching ? (exact ?? (data?.length === 1 ? data[0] : undefined)) : undefined;
 
   const select = (c: CustomerSummary | null) => {
     onChange(c);
     setOpen(false);
     setSearch('');
+    setAdding(false);
+    setOldDues('');
     createCustomer.reset();
   };
 
   const addNew = async () => {
     try {
-      const c = await createCustomer.mutateAsync({ ownerName: typed, outstanding: 0 });
+      if (oldDuesInvalid) return;
+      const c = await createCustomer.mutateAsync({ ownerName: typed, outstanding: Number(oldDues.trim() || 0) });
       select(c);
     } catch {
       // error shown below via createCustomer.error
@@ -52,18 +65,29 @@ export function CustomerPicker({
 
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={value ? `Customer: ${value.ownerName}. Tap to change` : placeholder}
-        onPress={() => setOpen(true)}
-        style={[styles.box, error && { borderColor: colors.danger }]}
-      >
-        <Ionicons name="storefront-outline" size={20} color={colors.primary} />
-        <Text style={[styles.boxText, !value && { color: colors.textMuted, fontWeight: '400' }]} numberOfLines={1}>
-          {value ? value.ownerName : placeholder}
-        </Text>
-        <Ionicons name="chevron-down" size={18} color={colors.textMuted} />
-      </Pressable>
+      {chip ? (
+        <Chip
+          label={value ? value.ownerName : placeholder}
+          icon="person-outline"
+          active={!!value}
+          dropdown
+          onPress={() => setOpen(true)}
+          onClear={() => onChange(null)}
+        />
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={value ? `Customer: ${value.ownerName}. Tap to change` : placeholder}
+          onPress={() => setOpen(true)}
+          style={[styles.box, error && { borderColor: colors.danger }]}
+        >
+          {value ? <Avatar name={value.ownerName} size={32} /> : <Ionicons name="storefront-outline" size={20} color={colors.primary} />}
+          <Text style={[styles.boxText, !value && { color: colors.textMuted, fontWeight: '400' }]} numberOfLines={1}>
+            {value ? value.ownerName : placeholder}
+          </Text>
+          <Ionicons name="chevron-down" size={18} color={colors.textMuted} />
+        </Pressable>
+      )}
 
       <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
         <SafeAreaView style={styles.modal}>
@@ -75,23 +99,67 @@ export function CustomerPicker({
             autoFocus
             placeholder="Search or type a new customer name"
             value={search}
-            onChangeText={setSearch}
+            onChangeText={(t) => {
+              setSearch(t);
+              setAdding(false);
+            }}
             autoCapitalize="words"
-            returnKeyType="search"
+            returnKeyType="done"
+            blurOnSubmit={false}
+            onSubmitEditing={() => {
+              if (enterPick) select(enterPick);
+              else if (typed && !isFetching && data?.length === 0) setAdding(true);
+            }}
           />
+          {enterPick && <Text style={styles.enterHint}>Press Enter to choose {enterPick.ownerName}</Text>}
 
-          {createCustomer.error && <View style={{ marginTop: spacing.md }}><Banner tone="error" message={errorMessage(createCustomer.error)} /></View>}
-          {loadError && <View style={{ marginTop: spacing.md }}><Banner tone="error" message={errorMessage(loadError)} /></View>}
+          {createCustomer.error && (
+            <View style={{ marginTop: spacing.md }}>
+              <Banner tone="error" message={errorMessage(createCustomer.error)} />
+            </View>
+          )}
+          {loadError && (
+            <View style={{ marginTop: spacing.md }}>
+              <Banner tone="error" message={errorMessage(loadError)} />
+            </View>
+          )}
 
-          {typed.length > 0 && !exactMatch && (
-            <Pressable style={styles.addRow} onPress={addNew} disabled={createCustomer.isPending}>
-              {createCustomer.isPending ? (
-                <ActivityIndicator color={colors.primary} />
-              ) : (
-                <Ionicons name="add-circle" size={24} color={colors.primary} />
-              )}
+          {typed.length > 0 && !exactMatch && !adding && (
+            <Pressable style={styles.addRow} onPress={() => setAdding(true)} accessibilityRole="button">
+              <Ionicons name="add-circle" size={24} color={colors.primary} />
               <Text style={styles.addText}>Add new customer “{typed}”</Text>
             </Pressable>
+          )}
+
+          {typed.length > 0 && !exactMatch && adding && (
+            <View style={styles.addBox}>
+              <Text style={styles.addTitle}>New customer: {typed}</Text>
+              <Field
+                label="Old dues (optional)"
+                error={oldDuesInvalid ? 'Enter an amount like 1500 or 1500.50' : undefined}
+                hint="Money they already owed before using the app"
+              >
+                <Input
+                  autoFocus
+                  value={oldDues}
+                  onChangeText={setOldDues}
+                  keyboardType="decimal-pad"
+                  placeholder="0"
+                  prefix="₹"
+                  error={oldDuesInvalid}
+                  accessibilityLabel="Old dues in rupees"
+                  returnKeyType="done"
+                  onSubmitEditing={addNew}
+                />
+              </Field>
+              <Button
+                title={`Add ${typed}`}
+                icon="person-add-outline"
+                onPress={addNew}
+                loading={createCustomer.isPending}
+                disabled={oldDuesInvalid}
+              />
+            </View>
           )}
 
           <FlatList
@@ -102,16 +170,15 @@ export function CustomerPicker({
               isFetching ? <ActivityIndicator style={{ marginTop: spacing.xl }} /> : <Text style={styles.empty}>No customers found</Text>
             }
             renderItem={({ item }) => (
-              <Pressable style={[styles.item, value?.id === item.id && styles.itemActive]} onPress={() => select(item)}>
+              <Pressable
+                style={[styles.item, (enterPick ? enterPick.id === item.id : value?.id === item.id) && styles.itemActive]}
+                onPress={() => select(item)}
+              >
                 <View style={{ flex: 1 }}>
                   <Text style={styles.itemTitle}>{item.ownerName}</Text>
-                  {!!item.phone && (
-                    <Text style={styles.itemSub}>{item.phone}</Text>
-                  )}
+                  {!!item.phone && <Text style={styles.itemSub}>{item.phone}</Text>}
                 </View>
-                {item.stats.outstandingBalance > 0 && (
-                  <Text style={styles.due}>Due {formatINR(item.stats.outstandingBalance)}</Text>
-                )}
+                {item.stats.outstandingBalance > 0 && <Text style={styles.due}>Due {formatINR(item.stats.outstandingBalance)}</Text>}
               </Pressable>
             )}
           />
@@ -132,6 +199,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   boxText: { flex: 1, fontSize: font.body + 1, color: colors.text, marginLeft: spacing.sm, fontWeight: '600' },
+  enterHint: { fontSize: font.small, color: colors.textMuted, marginTop: spacing.xs },
   modal: { flex: 1, backgroundColor: colors.background, padding: spacing.lg },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.md },
   headerTitle: { fontSize: font.title, fontWeight: '700', color: colors.text },
@@ -144,6 +212,15 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   addText: { marginLeft: spacing.sm, fontSize: font.body, fontWeight: '700', color: colors.primary, flex: 1 },
+  addBox: {
+    marginTop: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  addTitle: { fontSize: font.body + 1, fontWeight: '700', color: colors.text, marginBottom: spacing.md },
   item: {
     flexDirection: 'row',
     alignItems: 'center',

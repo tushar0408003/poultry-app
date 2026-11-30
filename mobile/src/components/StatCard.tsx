@@ -49,7 +49,74 @@ export function StatGrid({ children }: { children: React.ReactNode }) {
   return <View style={styles.grid}>{children}</View>;
 }
 
+/** The one big number a screen is about (what is owed, what is due), with optional detail below. */
+export function HeroStat({
+  label,
+  value,
+  color = colors.due,
+  right,
+  children,
+}: {
+  label: string;
+  value: string;
+  color?: string;
+  right?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
+  return (
+    <View style={styles.hero}>
+      <View style={styles.heroTop}>
+        <View style={{ flex: 1 }} accessible accessibilityLabel={`${label}: ${value}`}>
+          <Text style={styles.heroLabel}>{label}</Text>
+          <Text style={[styles.heroValue, { color }]} numberOfLines={1} adjustsFontSizeToFit>
+            {value}
+          </Text>
+        </View>
+        {right}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+export type StripItem = { label: string; value: string; color?: string; footnote?: string };
+
+/** Small numbers side by side in one card, so they read as supporting detail. */
+export function StatStrip({ items }: { items: StripItem[] }) {
+  return (
+    <View style={styles.strip}>
+      {items.map((it, i) => (
+        <View
+          key={it.label}
+          style={[styles.stripCell, i < items.length - 1 && styles.stripDivider]}
+          accessible
+          accessibilityLabel={`${it.label}: ${it.value}${it.footnote ? `, ${it.footnote}` : ''}`}
+        >
+          <Text style={styles.stripLabel}>{it.label}</Text>
+          <Text style={[styles.stripValue, it.color ? { color: it.color } : null]} numberOfLines={1} adjustsFontSizeToFit>
+            {it.value}
+          </Text>
+          {it.footnote ? (
+            <Text style={styles.footnote} numberOfLines={1}>
+              {it.footnote}
+            </Text>
+          ) : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  hero: { backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.lg + 4, gap: spacing.md },
+  heroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  heroLabel: { fontSize: font.label, fontWeight: '600', color: colors.textMuted },
+  heroValue: { fontSize: 38, fontWeight: '800', letterSpacing: -0.5, marginTop: 2 },
+  strip: { flexDirection: 'row', backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg },
+  stripCell: { flex: 1, padding: spacing.md + 2, gap: 2 },
+  stripDivider: { borderRightWidth: 1, borderRightColor: colors.border },
+  stripLabel: { fontSize: font.small, fontWeight: '600', color: colors.textMuted },
+  stripValue: { fontSize: font.title, fontWeight: '800', color: colors.text },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.md },
   card: { width: '48.5%', borderRadius: radius.md, padding: spacing.md, minHeight: 96, justifyContent: 'space-between' },
   wide: { width: '100%' },

@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { oldDuesLeftPaise } from '../customers/customer.mapper';
 import { ClientSession, QueryFilter, Types } from 'mongoose';
 import { BusinessClock } from '../common/business-clock.service';
 import { addDays, formatDateOnly, parseDateOnly } from '../common/dates';
@@ -28,8 +29,9 @@ export class PaymentsService {
   ) {}
 
   /**
-   * Records a new payment against a sale. Previous payments are never changed;
-   * the sale's paid/remaining amounts are recalculated from all its payments.
+   * Records a payment received against a sale. Previous payments are never changed; the sale's
+   * paid/remaining amounts are recalculated from all its payments. Anything above what this sale still
+   * owes goes, in the same receipt, to the customer's other debts: old dues first, then the oldest sales.
    */
   async create(dto: CreatePaymentDto): Promise<{ payment: PaymentResponse; sale: SaleResponse }> {
     const saleId = new Types.ObjectId(dto.saleId);
@@ -44,18 +46,28 @@ export class PaymentsService {
           `Payment date cannot be before the sale date (${formatDateOnly(sale.saleDate)})`,
         );
       }
-      const duePaise = rupeesToPaise(sale.remaining);
-      if (duePaise <= 0) throw new BadRequestException('This sale is already fully paid');
-      if (amountPaise > duePaise) {
-        throw new BadRequestException(
-          `Amount (${formatInr(amountPaise)}) is more than the balance due (${formatInr(duePaise)})`,
-        );
+      const salePaise = rupeesToPaise(sale.remaining);
+      if (salePaise <= 0) throw new BadRequestException('This sale is already fully paid');
+      if (amountPaise > salePaise) {
+        // Includes this sale, since it is dated on or before the payment.
+        const due = await this.customerDue(sale.customerId, paymentDate, session);
+        if (amountPaise > due) {
+          throw new BadRequestException(
+            `Amount (${formatInr(amountPaise)}) is more than the customer's total balance due (${formatInr(due)})`,
+          );
+        }
       }
+      const receiptId = new Types.ObjectId();
+      const toSale = Math.min(amountPaise, salePaise);
       const [payment] = await this.payments.insertMany(
-        [this.newPayment(dto, sale._id, sale.customerId, amountPaise, paymentDate)],
+        [this.newPayment(dto, sale._id, sale.customerId, toSale, paymentDate, receiptId)],
         session,
       );
       await this.ledger.sync(sale._id, sale.totalAmount, session);
+      // This sale is paid off now, so the rest only reaches the other debts.
+      if (amountPaise > toSale) {
+        await this.allocateIn(sale.customerId, amountPaise - toSale, paymentDate, dto, session, receiptId);
+      }
       return payment._id;
     });
 
@@ -69,43 +81,14 @@ export class PaymentsService {
     const paymentDate = this.paymentDate(dto.paymentDate);
 
     const ids = await this.tx.run(async (session) => {
-      const customer = await this.customers.findById(customerId, session);
-      if (!customer) throw new NotFoundException('Customer not found');
-      // Only sales made on or before the payment date can receive it.
-      const open = (await this.sales.findOutstandingForCustomer(customerId, session)).filter(
-        (s) => s.saleDate <= paymentDate,
-      );
-      const [paid] = await this.payments.customerPaymentStats([customerId], session);
-      const outstandingDue = (customer.outstandingPaise ?? 0) - (paid ? paid.cashPaise + paid.onlinePaise : 0);
-      const due = outstandingDue + open.reduce((sum, s) => sum + rupeesToPaise(s.remaining), 0);
+      const due = await this.customerDue(customerId, paymentDate, session);
       if (due === 0) throw new BadRequestException('This customer has no balance due on or before this date');
       if (amountPaise > due) {
         throw new BadRequestException(
           `Amount (${formatInr(amountPaise)}) is more than the balance due (${formatInr(due)})`,
         );
       }
-
-      const docs: Omit<Payment, '_id' | 'createdAt'>[] = [];
-      let left = amountPaise;
-      // Outstanding is the oldest debt, so it is paid first.
-      // shortcut: no document is written for it, so two simultaneous collections could both pay it; add a
-      // paid-amount cache on the customer (like sales have) if concurrent collection becomes real.
-      if (outstandingDue > 0) {
-        const part = Math.min(left, outstandingDue);
-        docs.push(this.newPayment(dto, null, customerId, part, paymentDate));
-        left -= part;
-      }
-      for (const sale of open) {
-        if (left === 0) break;
-        const part = Math.min(left, rupeesToPaise(sale.remaining));
-        docs.push(this.newPayment(dto, sale._id, customerId, part, paymentDate));
-        left -= part;
-      }
-      const created = await this.payments.insertMany(docs, session);
-      for (const sale of open.filter((s) => docs.some((d) => d.saleId?.equals(s._id)))) {
-        await this.ledger.sync(sale._id, sale.totalAmount, session);
-      }
-      return created.map((p) => p._id);
+      return this.allocateIn(customerId, amountPaise, paymentDate, dto, session);
     });
 
     const payments = await Promise.all(ids.map((id) => this.payments.findById(id)));
@@ -115,15 +98,102 @@ export class PaymentsService {
     };
   }
 
-  /** Removes a wrongly entered payment and restores the sale's (or outstanding) balance. */
+  /** What the customer owes (opening outstanding + sales dated on or before `date`), in paise. */
+  async customerDue(customerId: Types.ObjectId, date: Date, session?: ClientSession): Promise<number> {
+    const { outstandingDue, open } = await this.openDebts(customerId, date, session);
+    return outstandingDue + open.reduce((sum, s) => sum + rupeesToPaise(s.remaining), 0);
+  }
+
+  /**
+   * Writes a lump-sum payment over the customer's debts, oldest first, one record per debt, all under
+   * one receipt. The caller checks the amount against customerDue() first; anything above the due is
+   * silently not recorded.
+   */
+  async allocateIn(
+    customerId: Types.ObjectId,
+    amountPaise: number,
+    paymentDate: Date,
+    fields: Pick<CreatePaymentDto, 'paymentMode' | 'transactionReference'>,
+    session?: ClientSession,
+    receiptId: Types.ObjectId = new Types.ObjectId(),
+  ): Promise<Types.ObjectId[]> {
+    const { outstandingDue, open } = await this.openDebts(customerId, paymentDate, session);
+    const docs: Omit<Payment, '_id' | 'createdAt'>[] = [];
+    let left = amountPaise;
+    // Outstanding is the oldest debt, so it is paid first.
+    // shortcut: no document is written for it, so two simultaneous collections could both pay it; add a
+    // paid-amount cache on the customer (like sales have) if concurrent collection becomes real.
+    if (outstandingDue > 0) {
+      const part = Math.min(left, outstandingDue);
+      docs.push(this.newPayment(fields, null, customerId, part, paymentDate, receiptId));
+      left -= part;
+    }
+    for (const sale of open) {
+      if (left === 0) break;
+      const part = Math.min(left, rupeesToPaise(sale.remaining));
+      docs.push(this.newPayment(fields, sale._id, customerId, part, paymentDate, receiptId));
+      left -= part;
+    }
+    const created = await this.payments.insertMany(docs, session);
+    for (const sale of open.filter((s) => docs.some((d) => d.saleId?.equals(s._id)))) {
+      await this.ledger.sync(sale._id, sale.totalAmount, session);
+    }
+    return created.map((p) => p._id);
+  }
+
+  private async openDebts(customerId: Types.ObjectId, date: Date, session?: ClientSession) {
+    const customer = await this.customers.findById(customerId, session);
+    if (!customer) throw new NotFoundException('Customer not found');
+    // Only sales made on or before the payment date can receive it.
+    const open = (await this.sales.findOutstandingForCustomer(customerId, session)).filter((s) => s.saleDate <= date);
+    const outstandingDue = await this.oldDuesLeft(customerId, session, customer.outstandingPaise ?? 0);
+    return { outstandingDue, open };
+  }
+
+  /** What the customer owes now, in paise: old due + sales - everything paid. */
+  async customerBalance(customerId: Types.ObjectId, session?: ClientSession): Promise<number> {
+    const customer = await this.customers.findById(customerId, session);
+    if (!customer) throw new NotFoundException('Customer not found');
+    const [[stats], [paid]] = await Promise.all([
+      this.sales.customerStats([customerId], session),
+      this.payments.customerPaymentStats([customerId], session),
+    ]);
+    return oldDuesLeftPaise(customer.outstandingPaise ?? 0, stats, paid) + (stats?.remaining ?? 0);
+  }
+
+  /** The customer's old dues still unpaid, in paise. */
+  async oldDuesLeft(customerId: Types.ObjectId, session?: ClientSession, outstandingPaise?: number): Promise<number> {
+    if (outstandingPaise === undefined) {
+      const customer = await this.customers.findById(customerId, session);
+      if (!customer) throw new NotFoundException('Customer not found');
+      outstandingPaise = customer.outstandingPaise ?? 0;
+    }
+    const [[stats], [paid]] = await Promise.all([
+      this.sales.customerStats([customerId], session),
+      this.payments.customerPaymentStats([customerId], session),
+    ]);
+    return oldDuesLeftPaise(outstandingPaise, stats, paid);
+  }
+
+  /**
+   * Removes a wrongly entered payment and restores the balances it paid. The whole receipt goes:
+   * every part of the payment, whether it paid old dues or other sales.
+   */
   async remove(id: Types.ObjectId): Promise<{ deleted: true; sale: SaleResponse | null }> {
     const saleId = await this.tx.run(async (session: ClientSession | undefined) => {
       const payment = await this.payments.findById(id, session);
       if (!payment) throw new NotFoundException('Payment not found');
-      const sale = payment.saleId ? await this.sales.findById(payment.saleId, session) : null;
-      await this.payments.deleteById(id, session);
-      if (sale) await this.ledger.sync(sale._id, sale.totalAmount, session);
-      return payment.saleId;
+      // Same customer only: editing a sale's customer moves its part of a receipt but not the old-dues part.
+      const parts = payment.receiptId
+        ? (await this.payments.findByReceipt(payment.receiptId, session)).filter((p) => p.customerId.equals(payment.customerId))
+        : [payment];
+      await this.payments.deleteByIds(parts.map((p) => p._id), session);
+      const saleIds = new Map(parts.filter((p) => p.saleId).map((p) => [p.saleId!.toString(), p.saleId!]));
+      for (const sid of saleIds.values()) {
+        const sale = await this.sales.findById(sid, session);
+        if (sale) await this.ledger.sync(sale._id, sale.totalAmount, session);
+      }
+      return payment.saleId ?? [...saleIds.values()][0] ?? null;
     });
     if (!saleId) return { deleted: true, sale: null };
     const sale = await this.sales.findByIdWithCustomer(saleId);
@@ -166,11 +236,12 @@ export class PaymentsService {
   }
 
   private newPayment(
-    dto: CreatePaymentDto | AllocatePaymentDto,
+    dto: Pick<CreatePaymentDto, 'paymentMode' | 'transactionReference'>,
     saleId: Types.ObjectId | null,
     customerId: Types.ObjectId,
     amountPaise: number,
     paymentDate: Date,
+    receiptId: Types.ObjectId,
   ): Omit<Payment, '_id' | 'createdAt'> {
     return {
       saleId,
@@ -180,6 +251,7 @@ export class PaymentsService {
       paymentDate,
       transactionReference: dto.transactionReference ?? '',
       source: PaymentSource.COLLECTION,
+      receiptId,
     };
   }
 

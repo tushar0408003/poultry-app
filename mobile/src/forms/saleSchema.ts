@@ -7,39 +7,31 @@ const optionalAmount = z
   .trim()
   .refine((v) => v === '' || toPaise(v) !== null, 'Enter a valid amount (up to 2 decimals)');
 
-export const saleFormSchema = z
-  .object({
-    customer: z
-      .custom<CustomerSummary | null>()
-      .refine((c) => Boolean(c), 'Please select a customer'),
-    saleDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    weight: z
-      .string()
-      .trim()
-      .min(1, 'Enter the weight')
-      .refine((v) => (toGrams(v) ?? 0) > 0, 'Weight must be more than 0 (up to 3 decimals)'),
-    totalAmount: z
-      .string()
-      .trim()
-      .min(1, 'Enter the total price')
-      .refine((v) => (toPaise(v) ?? 0) > 0, 'Total price must be more than 0 (up to 2 decimals)'),
-    cashReceived: optionalAmount,
-    onlineReceived: optionalAmount,
-    onlineReference: z.string().trim().max(100),
-    notes: z.string().trim().max(500, 'Notes are too long'),
-    /** Payments collected after the sale (edit mode only), in paise. Not editable here. */
-    laterPaymentsPaise: z.number().int().min(0),
-  })
-  .superRefine((v, ctx) => {
-    const { totalPaise, paidPaise } = calculateSale(v);
-    if (totalPaise > 0 && paidPaise > totalPaise) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['cashReceived'],
-        message: 'Total payment cannot be more than the sale amount',
-      });
-    }
-  });
+const saleFields = z.object({
+  customer: z
+    .custom<CustomerSummary | null>()
+    .refine((c) => Boolean(c), 'Please select a customer'),
+  saleDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  weight: z
+    .string()
+    .trim()
+    .min(1, 'Enter the weight')
+    .refine((v) => (toGrams(v) ?? 0) > 0, 'Weight must be more than 0 (up to 3 decimals)'),
+  totalAmount: z
+    .string()
+    .trim()
+    .min(1, 'Enter the total price')
+    .refine((v) => (toPaise(v) ?? 0) > 0, 'Total price must be more than 0 (up to 2 decimals)'),
+  cashReceived: optionalAmount,
+  onlineReceived: optionalAmount,
+  onlineReference: z.string().trim().max(100),
+  notes: z.string().trim().max(500, 'Notes are too long'),
+  /** Payments collected after the sale (edit mode only), in paise. Not editable here. */
+  laterPaymentsPaise: z.number().int().min(0),
+});
+
+/** Paying more than the sale is allowed: the extra pays the customer's old dues, and the server caps it there. */
+export const saleFormSchema = saleFields;
 
 export type SaleFormValues = z.infer<typeof saleFormSchema>;
 

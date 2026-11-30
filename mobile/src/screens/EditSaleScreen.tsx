@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { errorMessage } from '../api/client';
 import { useSale, useUpdateSale } from '../api/hooks';
 import type { SaleDetail } from '../api/types';
-import { Screen } from '../components/Screen';
 import { Banner, ErrorState, Loading } from '../components/ui';
 import { SaleForm } from '../forms/SaleForm';
 import { SaleFormValues, toSaleInput } from '../forms/saleSchema';
@@ -52,9 +51,12 @@ export function EditSaleScreen({ route, navigation }: RootScreenProps<'EditSale'
   };
 
   return (
-    <Screen>
-      {submitError && <Banner tone="error" message={submitError} />}
-      <SaleForm defaultValues={toFormValues(sale)} onSubmit={onSubmit} submitLabel="Save changes" isEdit />
-    </Screen>
+    <SaleForm
+      header={submitError && <Banner tone="error" message={submitError} />}
+      defaultValues={toFormValues(sale)}
+      onSubmit={onSubmit}
+      submitLabel="Save changes"
+      isEdit
+    />
   );
 }

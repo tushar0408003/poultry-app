@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { QueryFilter, Types } from 'mongoose';
+import { ClientSession, QueryFilter, Types } from 'mongoose';
 import { BusinessClock } from '../common/business-clock.service';
 import { addDays, formatDateOnly, parseDateOnly } from '../common/dates';
 import { formatInr, PAISE_PER_RUPEE } from '../common/money';
@@ -9,6 +9,7 @@ import { TransactionService } from '../database/transaction.service';
 import { toPaymentResponse } from '../payments/payment.mapper';
 import { Payment, PaymentMode, PaymentSource } from '../payments/payment.schema';
 import { PaymentsRepository } from '../payments/payments.repository';
+import { PaymentsService } from '../payments/payments.service';
 import { CreateSaleDto, ListSalesQueryDto, UpdateSaleDto } from './dto/sale.dto';
 import { computeTotals, SaleLedger } from './sale-ledger.service';
 import { toSaleResponse } from './sale.mapper';
@@ -21,6 +22,7 @@ export class SalesService {
   constructor(
     private readonly sales: SalesRepository,
     private readonly payments: PaymentsRepository,
+    private readonly paymentsService: PaymentsService,
     private readonly customers: CustomersRepository,
     private readonly ledger: SaleLedger,
     private readonly tx: TransactionService,
@@ -29,7 +31,8 @@ export class SalesService {
 
   /**
    * Creates the sale and, in the same transaction, one payment record per
-   * non-zero amount received at the time of sale (cash and/or online).
+   * non-zero amount received at the time of sale (cash and/or online), for the full amount entered.
+   * The customer's balance is simply old due + sales - paid, so the payment may be anything up to that.
    */
   async create(dto: CreateSaleDto): Promise<SaleDetailResponse> {
     const customerId = new Types.ObjectId(dto.customerId);
@@ -41,17 +44,19 @@ export class SalesService {
     const totalAmount = dto.totalAmount;
     const cashReceived = toPaise(dto.cashReceived ?? 0);
     const onlineReceived = toPaise(dto.onlineReceived ?? 0);
-    assertNotOverpaid(cashReceived + onlineReceived, toPaise(totalAmount));
+    const totalPaise = toPaise(totalAmount);
 
     const saleId = await this.tx.run(async (session) => {
-      if (!(await this.customers.findById(customerId, session))) throw new NotFoundException('Customer not found');
+      const customer = await this.customers.findById(customerId, session);
+      if (!customer) throw new NotFoundException('Customer not found');
+      await this.assertNotMoreThanOwed(cashReceived + onlineReceived, totalPaise, customerId, 0, session);
       const sale = await this.sales.create(
         {
           customerId,
           saleDate,
           weight,
           totalAmount,
-          ...computeTotals(toPaise(totalAmount), cashReceived, onlineReceived),
+          ...computeTotals(totalPaise, cashReceived, onlineReceived),
           notes: dto.notes ?? '',
         },
         session,
@@ -71,7 +76,10 @@ export class SalesService {
   async get(id: Types.ObjectId): Promise<SaleDetailResponse> {
     const [sale, payments] = await Promise.all([this.sales.findByIdWithCustomer(id), this.payments.findBySale(id)]);
     if (!sale) throw new NotFoundException('Sale not found');
-    return { ...toSaleResponse(sale), payments: payments.map(toPaymentResponse) };
+    return {
+      ...toSaleResponse(sale),
+      payments: payments.map(toPaymentResponse),
+    };
   }
 
   async list(query: ListSalesQueryDto): Promise<Paginated<SaleResponse>> {
@@ -151,7 +159,10 @@ export class SalesService {
         if (!replaced) paidAfter += toPaise(p.amount);
       }
       paidAfter += (replace.CASH ?? 0) + (replace.ONLINE ?? 0);
-      assertNotOverpaid(paidAfter, toPaise(totalAmount));
+      // The customer's balance without this sale (it is replaced by the edited one).
+      const paidBefore = existing.reduce((sum, p) => sum + toPaise(p.amount), 0);
+      const thisSaleBalance = customerChanged ? 0 : toPaise(sale.totalAmount) - paidBefore;
+      await this.assertNotMoreThanOwed(paidAfter, toPaise(totalAmount), customerId, thisSaleBalance, session);
 
       // --- validated, now write ---
       if (customerChanged) await this.payments.reassignCustomer(id, customerId, session);
@@ -161,10 +172,9 @@ export class SalesService {
       for (const mode of [PaymentMode.CASH, PaymentMode.ONLINE]) {
         const amount = replace[mode];
         if (amount === undefined) continue;
-        const oldRef = existing.find((p) => p.source === PaymentSource.SALE_ENTRY && p.paymentMode === mode)
-          ?.transactionReference;
+        const old = existing.find((p) => p.source === PaymentSource.SALE_ENTRY && p.paymentMode === mode);
         await this.payments.deleteSaleEntryPayments(id, mode, session);
-        await this.payments.insertMany(saleEntryPayment(updatedSale, mode, amount, dto.onlineReference ?? oldRef), session);
+        await this.payments.insertMany(saleEntryPayment(updatedSale, mode, amount, dto.onlineReference ?? old?.transactionReference), session);
       }
 
       await this.sales.updateById(
@@ -194,16 +204,26 @@ export class SalesService {
     });
   }
 
+  /** Balance is old due + sales - paid; a payment may bring it to 0 but not below. */
+  private async assertNotMoreThanOwed(
+    paidPaise: number,
+    totalPaise: number,
+    customerId: Types.ObjectId,
+    thisSaleBalancePaise: number,
+    session?: ClientSession,
+  ): Promise<void> {
+    if (paidPaise <= totalPaise) return;
+    const oldDue = (await this.paymentsService.customerBalance(customerId, session)) - thisSaleBalancePaise;
+    if (paidPaise > oldDue + totalPaise) {
+      throw new BadRequestException(
+        `Payment (${formatInr(paidPaise)}) is more than the customer owes: ` +
+          `old due ${formatInr(oldDue)} + this sale ${formatInr(totalPaise)} = ${formatInr(oldDue + totalPaise)}`,
+      );
+    }
+  }
+
   private assertNotFuture(date: Date, label: string): void {
     if (this.clock.isFuture(date)) throw new BadRequestException(`${label} cannot be in the future`);
-  }
-}
-
-function assertNotOverpaid(paidPaise: number, totalPaise: number): void {
-  if (paidPaise > totalPaise) {
-    throw new BadRequestException(
-      `Total payment (${formatInr(paidPaise)}) cannot be more than the sale amount (${formatInr(totalPaise)})`,
-    );
   }
 }
 
@@ -223,6 +243,7 @@ function saleEntryPayment(
       paymentDate: sale.saleDate,
       transactionReference: mode === PaymentMode.ONLINE ? (reference ?? '') : '',
       source: PaymentSource.SALE_ENTRY,
+      receiptId: new Types.ObjectId(),
     },
   ];
 }

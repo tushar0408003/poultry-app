@@ -6,6 +6,9 @@ export const colors = {
   textMuted: '#667085',
   primary: '#1F5EFF',
   primaryText: '#FFFFFF',
+  primaryDark: '#1747C8',
+  textSecondary: '#344054',
+  inputBorder: '#D0D5DD',
   received: '#15803D', // green: money received
   receivedBg: '#ECFDF3',
   due: '#C2410C', // orange-red: money outstanding

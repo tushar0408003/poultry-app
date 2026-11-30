@@ -7,7 +7,7 @@ import { PaymentMode, PaymentSource } from '../payments/payment.schema';
 import { PaymentsRepository } from '../payments/payments.repository';
 import { SalesRepository } from '../sales/sales.repository';
 import { Customer } from './customer.schema';
-import { toCustomerResponse } from './customer.mapper';
+import { oldDuesLeftPaise, toCustomerResponse } from './customer.mapper';
 import { CustomersRepository } from './customers.repository';
 import { CreateCustomerDto, UpdateCustomerDto } from './dto/customer.dto';
 import type { CustomerLedgerEntry, CustomerLedgerResponse, CustomerResponse } from './customers.interfaces';
@@ -62,8 +62,11 @@ export class CustomersService {
     if (dto.address !== undefined) set.address = dto.address;
     if (dto.outstanding !== undefined) {
       const outstandingPaise = rupeesToPaise(dto.outstanding);
-      const [paid] = await this.payments.customerPaymentStats([id]);
-      const paidPaise = paid ? paid.cashPaise + paid.onlinePaise : 0;
+      const customer = await this.customers.findById(id);
+      if (!customer) throw new NotFoundException('Customer not found');
+      const [[stats], [paid]] = await Promise.all([this.sales.customerStats([id]), this.payments.customerPaymentStats([id])]);
+      const current = customer.outstandingPaise ?? 0;
+      const paidPaise = current - oldDuesLeftPaise(current, stats, paid);
       if (outstandingPaise < paidPaise) {
         throw new BadRequestException(
           `Outstanding cannot be less than what was already paid against it (${formatInr(paidPaise)})`,
@@ -101,16 +104,36 @@ export class CustomersService {
     if (!customer) throw new NotFoundException('Customer not found');
     const [sales, payments] = await Promise.all([this.sales.findAllByCustomer(id), this.payments.findByCustomer(id)]);
 
+    // One line per payment the user entered: records that share a receipt (one amount split over old
+    // dues and several sales) are added back together. Money received with a sale goes on that sale's line.
+    type Receipt = (typeof payments)[number];
+    const receipts = new Map<string, { first: Receipt; paise: number; withSale: string | null; oldDues: boolean; bySale: Map<string, number> }>();
+    for (const p of payments) {
+      const key = (p.receiptId ?? p._id).toString();
+      const r = receipts.get(key) ?? { first: p, paise: 0, withSale: null, oldDues: false, bySale: new Map<string, number>() };
+      r.paise += rupeesToPaise(p.amount);
+      if (p.source === PaymentSource.SALE_ENTRY && p.saleId) r.withSale = p.saleId.toString();
+      if (p.saleId) r.bySale.set(p.saleId.toString(), (r.bySale.get(p.saleId.toString()) ?? 0) + rupeesToPaise(p.amount));
+      else r.oldDues = true;
+      receipts.set(key, r);
+    }
+
     const paidWithSale = new Map<string, { paise: number; modes: Set<PaymentMode> }>();
-    const later = payments.filter((p) => {
-      if (p.source !== PaymentSource.SALE_ENTRY || !p.saleId) return true;
-      const key = p.saleId.toString();
-      const e = paidWithSale.get(key) ?? { paise: 0, modes: new Set<PaymentMode>() };
-      e.paise += rupeesToPaise(p.amount);
-      e.modes.add(p.paymentMode);
-      paidWithSale.set(key, e);
-      return false;
-    });
+    const later: { id: string; first: Receipt; paise: number; covers: string }[] = [];
+    for (const [key, r] of receipts) {
+      if (r.withSale) {
+        const e = paidWithSale.get(r.withSale) ?? { paise: 0, modes: new Set<PaymentMode>() };
+        e.paise += r.paise;
+        e.modes.add(r.first.paymentMode);
+        paidWithSale.set(r.withSale, e);
+        continue;
+      }
+      const n = r.bySale.size;
+      const parts = (r.oldDues ? 1 : 0) + n;
+      const salesText = n ? `${n} sale${n === 1 ? '' : 's'}` : '';
+      const covers = parts > 1 ? [r.oldDues ? 'old dues' : '', salesText].filter(Boolean).join(' + ') : '';
+      later.push({ id: key, first: r.first, paise: r.paise, covers });
+    }
 
     type Line = Omit<CustomerLedgerEntry, 'balance' | 'debit' | 'credit'> & { at: Date; order: number; debitPaise: number; creditPaise: number };
     const lines: Line[] = [
@@ -129,16 +152,18 @@ export class CustomersService {
           creditPaise: paid?.paise ?? 0,
         };
       }),
-      ...later.map((p) => ({
-        id: p._id.toString(),
+      ...later.map(({ id, first: p, paise, covers }) => ({
+        id,
         type: 'PAYMENT' as const,
         date: formatDateOnly(p.paymentDate),
-        description: `Payment, ${MODE_LABEL[p.paymentMode]}${p.transactionReference ? ` (${p.transactionReference})` : ''}`,
+        description:
+          `Payment, ${MODE_LABEL[p.paymentMode]}${p.transactionReference ? ` (${p.transactionReference})` : ''}` +
+          (covers ? ` for ${covers}` : ''),
         weight: null,
         at: p.paymentDate,
         order: 1,
         debitPaise: 0,
-        creditPaise: rupeesToPaise(p.amount),
+        creditPaise: paise,
       })),
     ];
     lines.sort((a, b) => a.at.getTime() - b.at.getTime() || a.order - b.order);

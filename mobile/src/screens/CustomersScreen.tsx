@@ -1,9 +1,10 @@
 import { useLayoutEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorMessage } from '../api/client';
 import { useCustomers } from '../api/hooks';
 import { SuppliersList } from '../components/SuppliersList';
-import { EmptyState, ErrorState, IconButton, Input, Loading, Segmented } from '../components/ui';
+import { Avatar, EmptyState, ErrorState, IconButton, Input, Loading, Segmented } from '../components/ui';
 import type { RootScreenProps } from '../navigation/types';
 import { colors, font, spacing } from '../theme';
 import { formatINR } from '../utils/money';
@@ -56,14 +57,18 @@ function CustomersList({ onOpen }: { onOpen: (id: string) => void }) {
   const debounced = useDebounced(search.trim());
   const { data, isLoading, error, refetch } = useCustomers(debounced || undefined);
   const pull = usePullToRefresh(refetch);
+  const { bottom } = useSafeAreaInsets();
 
+  // Highest due first: that is who the owner calls first.
+  const sorted = [...(data ?? [])].sort((a, b) => b.stats.outstandingBalance - a.stats.outstandingBalance);
   const totalDue = (data ?? []).reduce((s, c) => s + c.stats.outstandingBalance, 0);
 
   return (
     <FlatList
       style={{ backgroundColor: colors.background }}
-      data={data ?? []}
+      data={sorted}
       keyExtractor={(c) => c.id}
+      contentContainerStyle={{ paddingBottom: bottom + spacing.lg }}
       {...pull}
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={
@@ -91,16 +96,14 @@ function CustomersList({ onOpen }: { onOpen: (id: string) => void }) {
           style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}
           onPress={() => onOpen(item.id)}
         >
+          <Avatar name={item.ownerName} />
           <View style={{ flex: 1 }}>
             <Text style={styles.name}>{item.ownerName}</Text>
-            <Text style={styles.sub}>{item.phone || `${item.stats.salesCount} sales`}</Text>
+            <Text style={styles.sub}>{item.phone || `${item.stats.salesCount} sale${item.stats.salesCount === 1 ? '' : 's'}`}</Text>
           </View>
-          <View style={{ alignItems: 'flex-end' }}>
-            <Text style={[styles.due, item.stats.outstandingBalance === 0 && { color: colors.received }]}>
-              {item.stats.outstandingBalance > 0 ? formatINR(item.stats.outstandingBalance) : 'No dues'}
-            </Text>
-            {item.stats.outstandingBalance > 0 && <Text style={styles.sub}>due</Text>}
-          </View>
+          <Text style={[styles.due, item.stats.outstandingBalance === 0 && { color: colors.received }]}>
+            {item.stats.outstandingBalance > 0 ? `${formatINR(item.stats.outstandingBalance)} due` : 'No dues'}
+          </Text>
         </Pressable>
       )}
     />
@@ -111,7 +114,7 @@ const styles = StyleSheet.create({
   toggle: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   header: { padding: spacing.lg, gap: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },
   summary: { color: colors.textMuted, fontSize: font.small },
-  row: { flexDirection: 'row', alignItems: 'center', padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.border },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.border },
   name: { fontSize: font.body + 1, fontWeight: '700', color: colors.text },
   sub: { fontSize: font.small, color: colors.textMuted, marginTop: 2 },
   due: { fontSize: font.body + 1, fontWeight: '700', color: colors.due },

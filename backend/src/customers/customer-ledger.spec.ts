@@ -42,4 +42,33 @@ describe('CustomersService.ledger', () => {
     expect(ledger.entries[1].description).toBe('Sale (received cash + online)');
     expect(ledger.entries[3].description).toBe('Payment, Online (UPI123)');
   });
+
+  it('shows one payment the user entered as one line, even when it was split over several debts', async () => {
+    const r1 = new Types.ObjectId();
+    const r2 = new Types.ObjectId();
+    const sale = new Types.ObjectId();
+    const withReceipt = (p: ReturnType<typeof pay>, receiptId: Types.ObjectId) => ({ ...p, receiptId });
+    const svc = new CustomersService(
+      { findById: async () => ({ _id: customerId, ownerName: 'Papu', outstandingPaise: 20_000 }) } as never,
+      { findAllByCustomer: async () => [{ _id: sale, customerId, saleDate: day('2026-11-02'), weight: 200, totalAmount: 25000 }] } as never,
+      {
+        findByCustomer: async () => [
+          // 25,110 cash entered with a 25,000 sale: one payment, 110 of it pays old dues.
+          withReceipt(pay(sale, '2026-11-02', 25110, PaymentMode.CASH, PaymentSource.SALE_ENTRY), r1),
+          // One later collection of 90, split over what is left.
+          withReceipt(pay(null, '2026-11-03', 40, PaymentMode.ONLINE, PaymentSource.COLLECTION), r2),
+          withReceipt(pay(sale, '2026-11-03', 50, PaymentMode.ONLINE, PaymentSource.COLLECTION), r2),
+        ],
+      } as never,
+      {} as never,
+    );
+    const ledger = await svc.ledger(customerId);
+    expect(ledger.entries.map((e) => [e.type, e.debit, e.credit, e.balance])).toEqual([
+      ['OPENING', 200, 0, 200],
+      ['SALE', 25000, 25110, 90],
+      ['PAYMENT', 0, 90, 0],
+    ]);
+    expect(ledger.entries[1].description).toBe('Sale (received cash)');
+    expect(ledger.entries[2].description).toBe('Payment, Online for old dues + 1 sale');
+  });
 });

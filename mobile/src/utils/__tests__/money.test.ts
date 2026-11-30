@@ -1,4 +1,4 @@
-import { formatINR, formatKg, parseDecimal, saleDuePaise, salePaidPaise, toGrams, toPaise } from '../money';
+import { formatINR, formatKg, parseDecimal, receivedSplit, saleDuePaise, salePaidPaise, toGrams, toPaise } from '../money';
 
 describe('money (client)', () => {
   it('parses decimal strings exactly', () => {
@@ -33,5 +33,12 @@ describe('derived sale amounts', () => {
   it('derives paid / due exactly in paise', () => {
     expect(salePaidPaise(sale)).toBe(120030);
     expect(saleDuePaise(sale)).toBe(126858);
+  });
+
+  it('describes how money was received', () => {
+    expect(receivedSplit(0, 0)).toBe('nothing yet');
+    expect(receivedSplit(6390, 0)).toBe('all cash');
+    expect(receivedSplit(0, 10050)).toBe('all online');
+    expect(receivedSplit(500, 200)).toBe(`${formatINR(500)} cash · ${formatINR(200)} online`);
   });
 });

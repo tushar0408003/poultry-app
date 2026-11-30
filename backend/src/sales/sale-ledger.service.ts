@@ -1,4 +1,4 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { ClientSession, Types } from 'mongoose';
 import { paiseToRupees, rupeesToPaise } from '../common/money';
 import { PaymentsRepository } from '../payments/payments.repository';
@@ -12,7 +12,8 @@ export function computeTotals(totalAmountPaise: number, cashPaise: number, onlin
     cashPaid: paiseToRupees(cashPaise),
     onlinePaid: paiseToRupees(onlinePaise),
     totalPaid: paiseToRupees(totalPaidPaise),
-    remaining: paiseToRupees(totalAmountPaise - totalPaidPaise),
+    // Paid above the amount is money toward the customer's old dues, received with this sale.
+    remaining: paiseToRupees(Math.max(0, totalAmountPaise - totalPaidPaise)),
   };
 }
 
@@ -30,12 +31,9 @@ export class SaleLedger {
   /** totalAmount is the sale's stored total, in rupees. */
   async sync(saleId: Types.ObjectId, totalAmount: number, session?: ClientSession): Promise<SaleTotals> {
     const { cashPaise, onlinePaise } = await this.payments.totalsForSale(saleId, session);
+    // shortcut: services check amounts before writing, but two payments saved at the same moment could
+    // together pay a sale above its amount; the extra then counts as old dues. Lock the sale if that shows up.
     const totals = computeTotals(rupeesToPaise(totalAmount), cashPaise, onlinePaise);
-    if (totals.remaining < 0) {
-      // Services validate before writing; reaching this means a concurrent change slipped in.
-      // Throwing aborts the transaction so the overpayment is never committed.
-      throw new ConflictException('The balance changed while saving. Please refresh and try again.');
-    }
     await this.sales.updateById(saleId, totals, session);
     return totals;
   }

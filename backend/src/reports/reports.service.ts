@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { oldDuesLeftPaise } from '../customers/customer.mapper';
 import { BusinessClock } from '../common/business-clock.service';
 import {
   addDays,
@@ -94,15 +95,16 @@ export class ReportsService {
       ids.length ? this.payments.customerPaymentStats(ids) : [],
       this.sales.currentOutstanding(),
     ]);
-    const remainingById = new Map(salesStats.map((s) => [s.customerId.toString(), s.remaining]));
-    const paidOldById = new Map(paymentStats.map((p) => [p._id.toString(), p.cashPaise + p.onlinePaise]));
+    const salesById = new Map(salesStats.map((s) => [s.customerId.toString(), s]));
+    const paidById = new Map(paymentStats.map((p) => [p._id.toString(), p]));
 
     let totalPaise = 0;
     let owing = 0;
     for (const c of customers) {
       const key = c._id.toString();
-      const oldDuesLeft = Math.max((c.outstandingPaise ?? 0) - (paidOldById.get(key) ?? 0), 0);
-      const due = oldDuesLeft + (remainingById.get(key) ?? 0);
+      const stats = salesById.get(key);
+      // Old due + sales - paid, the same balance the customer list shows.
+      const due = oldDuesLeftPaise(c.outstandingPaise ?? 0, stats, paidById.get(key)) + (stats?.remaining ?? 0);
       if (due > 0) {
         totalPaise += due;
         owing++;

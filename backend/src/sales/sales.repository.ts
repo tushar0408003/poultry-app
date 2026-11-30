@@ -84,7 +84,7 @@ export class SalesRepository {
 
 
   /** Lifetime purchase/payment totals per customer. */
-  customerStats(customerIds?: Types.ObjectId[]): Promise<CustomerSalesStats[]> {
+  customerStats(customerIds?: Types.ObjectId[], session?: ClientSession): Promise<CustomerSalesStats[]> {
     const pipeline: PipelineStage[] = [];
     if (customerIds) pipeline.push({ $match: { customerId: { $in: customerIds } } });
     pipeline.push(
@@ -100,7 +100,7 @@ export class SalesRepository {
       { $addFields: { customerId: '$_id' } },
       { $project: { _id: 0 } },
     );
-    return this.model.aggregate<CustomerSalesStats>(pipeline).exec();
+    return this.model.aggregate<CustomerSalesStats>(pipeline).session(session ?? null).exec();
   }
 
   /** Totals of sales whose saleDate falls in the range. */

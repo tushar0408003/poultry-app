@@ -1,15 +1,16 @@
 import { useLayoutEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../api/client';
 import { useCustomer, useCustomerPayments, useDeleteCustomer, useSalesInfinite } from '../api/hooks';
 import { PaymentRow, SaleRow } from '../components/ledger';
 import { Screen } from '../components/Screen';
-import { StatCard, StatGrid } from '../components/StatCard';
-import { Button, Card, EmptyState, ErrorState, IconButton, Loading, Segmented, SectionTitle } from '../components/ui';
+import { HeroStat, StatStrip } from '../components/StatCard';
+import { Avatar, Button, Card, EmptyState, ErrorState, IconButton, Loading, Row, Segmented, SectionTitle } from '../components/ui';
 import type { RootScreenProps } from '../navigation/types';
 import { colors, font, spacing } from '../theme';
 import { formatDate } from '../utils/dates';
 import { formatINR, formatKg } from '../utils/money';
+import { mergeReceipts } from '../utils/receipts';
 import { usePullToRefresh } from '../utils/usePullToRefresh';
 
 /** Customer profile: lifetime totals, outstanding balance, sales and payment history. */
@@ -25,7 +26,24 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
   useLayoutEffect(() => {
     navigation.setOptions({
       title: customer?.ownerName ?? 'Customer',
-      headerRight: () => <IconButton icon="create-outline" label="Edit customer" onPress={() => navigation.navigate('CustomerForm', { id })} />,
+      headerTitle: customer
+        ? () => (
+            <View style={styles.headerTitle}>
+              <Avatar name={customer.ownerName} size={36} />
+              <Text style={styles.headerName} numberOfLines={1}>
+                {customer.ownerName}
+              </Text>
+            </View>
+          )
+        : undefined,
+      headerRight: () => (
+        <View style={styles.headerActions}>
+          {customer?.phone ? (
+            <IconButton icon="call-outline" label={`Call ${customer.ownerName}`} onPress={() => Linking.openURL(`tel:${customer.phone}`)} />
+          ) : null}
+          <IconButton icon="create-outline" label="Edit customer" onPress={() => navigation.navigate('CustomerForm', { id })} />
+        </View>
+      ),
     });
   }, [navigation, customer, id]);
 
@@ -34,7 +52,7 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
 
   const s = customer.stats;
   const saleItems = sales.data?.pages.flatMap((p) => p.items) ?? [];
-  const paymentItems = payments.data?.pages.flatMap((p) => p.items) ?? [];
+  const paymentItems = mergeReceipts(payments.data?.pages.flatMap((p) => p.items) ?? []);
   const active = tab === 'sales' ? sales : payments;
 
   const hasHistory = s.salesCount > 0 || s.onlinePayment + s.offlinePayment > 0;
@@ -65,41 +83,50 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
     <Screen
       {...pull}
     >
-      {(customer.phone || customer.address) && (
-        <View style={styles.contact}>
-          {customer.phone ? (
-            <Text style={[styles.contactText, styles.phone]} onPress={() => Linking.openURL(`tel:${customer.phone}`)}>
-              {customer.phone}
-            </Text>
-          ) : null}
-          {customer.address ? <Text style={styles.contactMuted}>{customer.address}</Text> : null}
+      {customer.address ? <Text style={styles.contact}>{customer.address}</Text> : null}
+
+      <HeroStat
+        label={s.outstandingBalance > 0 ? 'Owes you' : 'Balance'}
+        value={s.outstandingBalance > 0 ? formatINR(s.outstandingBalance) : 'No dues'}
+        color={s.outstandingBalance > 0 ? colors.due : colors.received}
+      >
+        <View>
+          {customer.outstanding > 0 && <Row label="Old dues" value={formatINR(customer.outstanding)} />}
+          <Row label="+ Sales" value={formatINR(s.sales)} />
+          <Row label="− Received" value={formatINR(s.onlinePayment + s.offlinePayment)} color={colors.received} />
         </View>
-      )}
+        <View style={styles.actions}>
+          {s.outstandingBalance > 0 && (
+            <Button
+              title="Receive"
+              variant="success"
+              icon="cash-outline"
+              onPress={() => navigation.navigate('CollectPayment', { customerId: id })}
+              style={{ flex: 1 }}
+            />
+          )}
+          <Button
+            title="Balance sheet"
+            variant="secondary"
+            icon="document-text-outline"
+            onPress={() => navigation.navigate('CustomerLedger', { customerId: id })}
+            style={{ flex: 1 }}
+          />
+        </View>
+      </HeroStat>
 
-      <StatGrid>
-        <StatCard label="Outstanding balance" value={formatINR(s.outstandingBalance)} tone={s.outstandingBalance > 0 ? 'due' : 'received'} wide />
-        <StatCard label="Weight" value={formatKg(s.weight)} />
-        <StatCard label="Sales" value={formatINR(s.sales)} tone="sales" footnote={`${s.salesCount} sales`} />
-        <StatCard label="Total" value={formatINR(s.total)} wide footnote={customer.outstanding > 0 ? `Incl. ${formatINR(customer.outstanding)} outstanding` : undefined} />
-        <StatCard label="Online payment" value={formatINR(s.onlinePayment)} tone="received" />
-        <StatCard label="Offline payment" value={formatINR(s.offlinePayment)} tone="received" footnote={s.lastPaymentDate ? `Last payment ${formatDate(s.lastPaymentDate)}` : undefined} />
-      </StatGrid>
-
-      {s.outstandingBalance > 0 && (
-        <Button
-          title="Receive payment"
-          variant="success"
-          icon="cash-outline"
-          onPress={() => navigation.navigate('CollectPayment', { customerId: id })}
-          style={{ marginTop: spacing.lg }}
-        />
-      )}
-      <Button
-        title="Balance sheet"
-        variant="secondary"
-        icon="document-text-outline"
-        onPress={() => navigation.navigate('CustomerLedger', { customerId: id })}
-        style={{ marginTop: spacing.md }}
+      <View style={{ height: spacing.md }} />
+      <StatStrip
+        items={[
+          { label: 'Bought', value: formatKg(s.weight), footnote: `${s.salesCount} sale${s.salesCount === 1 ? '' : 's'}` },
+          { label: 'Cash paid', value: formatINR(s.offlinePayment), color: colors.received },
+          {
+            label: 'Online paid',
+            value: formatINR(s.onlinePayment),
+            color: colors.received,
+            footnote: s.lastPaymentDate ? `Last ${formatDate(s.lastPaymentDate)}` : undefined,
+          },
+        ]}
       />
 
       <SectionTitle>History</SectionTitle>
@@ -107,8 +134,8 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
         value={tab}
         onChange={setTab}
         options={[
-          { value: 'sales', label: `Sales (${s.salesCount})` },
-          { value: 'payments', label: 'Payments' },
+          { value: 'sales', label: `Sales · ${s.salesCount}` },
+          { value: 'payments', label: payments.data ? `Payments · ${paymentItems.length}${payments.hasNextPage ? '+' : ''}` : 'Payments' },
         ]}
       />
       <Card style={styles.list}>
@@ -126,7 +153,6 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
                 sale={sale}
                 showCustomer={false}
                 onPress={() => navigation.navigate('SaleDetail', { id: sale.id })}
-                onEdit={() => navigation.navigate('EditSale', { id: sale.id })}
               />
             ))
           )
@@ -144,22 +170,27 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
         <Button title="Load more" variant="secondary" onPress={() => active.fetchNextPage()} loading={active.isFetchingNextPage} style={{ marginTop: spacing.md }} />
       )}
 
-      <Button
-        title="Delete customer"
-        variant="danger"
-        icon="trash-outline"
+      {/* Destructive, so quiet and at the very bottom. */}
+      <Pressable
+        accessibilityRole="button"
         onPress={confirmDelete}
-        loading={deleteCustomer.isPending}
-        style={{ marginTop: spacing.xl }}
-      />
+        disabled={deleteCustomer.isPending}
+        hitSlop={8}
+        style={({ pressed }) => [styles.delete, (pressed || deleteCustomer.isPending) && { opacity: 0.6 }]}
+      >
+        <Text style={styles.deleteText}>{deleteCustomer.isPending ? 'Deleting…' : 'Delete customer'}</Text>
+      </Pressable>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  contact: { marginBottom: spacing.lg },
-  contactText: { fontSize: font.body + 1, color: colors.text, fontWeight: '600' },
-  phone: { color: colors.primary, marginTop: 2 },
-  contactMuted: { fontSize: font.small, color: colors.textMuted, marginTop: 2 },
+  headerTitle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, maxWidth: 220 },
+  headerName: { fontSize: font.title, fontWeight: '700', color: colors.text, flexShrink: 1 },
+  headerActions: { flexDirection: 'row', alignItems: 'center' },
+  contact: { fontSize: font.label, color: colors.textMuted, marginBottom: spacing.md },
+  delete: { alignSelf: 'center', marginTop: spacing.xl, paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
+  deleteText: { fontSize: font.label, fontWeight: '700', color: colors.danger },
   list: { padding: 0, overflow: 'hidden', marginTop: spacing.md },
+  actions: { flexDirection: 'row', gap: spacing.md },
 });

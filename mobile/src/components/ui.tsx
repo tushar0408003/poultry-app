@@ -35,6 +35,17 @@ export function Muted({ children, style }: { children: ReactNode; style?: StyleP
   return <Text style={[styles.muted, style]}>{children}</Text>;
 }
 
+// ---------- Avatar ----------
+
+/** Round initial of a name, used wherever a customer is listed so lists look alike. */
+export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
+  return (
+    <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
+      <Text style={[styles.avatarText, { fontSize: size * 0.4 }]}>{name.trim().charAt(0).toUpperCase() || '?'}</Text>
+    </View>
+  );
+}
+
 // ---------- Card ----------
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
@@ -217,10 +228,42 @@ export function Segmented<T extends string>({
   );
 }
 
-export function Chip({ label, active, onPress }: { label: string; active?: boolean; onPress: () => void }) {
+export function Chip({
+  label,
+  active,
+  onPress,
+  icon,
+  dropdown,
+  onClear,
+}: {
+  label: string;
+  active?: boolean;
+  onPress: () => void;
+  icon?: keyof typeof Ionicons.glyphMap;
+  /** Shows a down arrow: the chip opens a picker. */
+  dropdown?: boolean;
+  /** When active, shows an x that calls this instead of the arrow. */
+  onClear?: () => void;
+}) {
+  const fg = active ? colors.primaryDark : colors.textSecondary;
   return (
-    <Pressable onPress={onPress} style={[styles.chip, active && styles.chipActive]} accessibilityState={{ selected: active }}>
-      <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={[styles.chip, active && styles.chipActive]}
+      accessibilityState={{ selected: active }}
+    >
+      {icon && <Ionicons name={icon} size={16} color={active ? colors.primary : colors.textMuted} />}
+      <Text style={[styles.chipText, { color: fg }]} numberOfLines={1}>
+        {label}
+      </Text>
+      {active && onClear ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Clear ${label}`} hitSlop={10} onPress={onClear}>
+          <Ionicons name="close" size={16} color={fg} />
+        </Pressable>
+      ) : dropdown ? (
+        <Ionicons name="chevron-down" size={16} color={colors.textMuted} />
+      ) : null}
     </Pressable>
   );
 }
@@ -284,6 +327,8 @@ const styles = StyleSheet.create({
   sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.xl, marginBottom: spacing.sm },
   sectionTitle: { fontSize: font.title - 2, fontWeight: '700', color: colors.text },
   muted: { fontSize: font.small, color: colors.textMuted },
+  avatar: { backgroundColor: colors.salesBg, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: colors.sales, fontWeight: '800' },
   card: { backgroundColor: colors.background, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: spacing.lg },
   button: {
     minHeight: touch.minHeight,
@@ -320,10 +365,21 @@ const styles = StyleSheet.create({
   segmentActive: { backgroundColor: colors.background, elevation: 1, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 2, shadowOffset: { width: 0, height: 1 } },
   segmentText: { fontSize: font.label, color: colors.textMuted, fontWeight: '600' },
   segmentTextActive: { color: colors.text },
-  chip: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm + 2, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.border, marginRight: spacing.sm },
-  chipActive: { backgroundColor: colors.text, borderColor: colors.text },
-  chipText: { fontSize: font.small + 1, color: colors.text, fontWeight: '600' },
-  chipTextActive: { color: '#fff' },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 40,
+    maxWidth: 220,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.inputBorder,
+    backgroundColor: colors.background,
+    marginRight: spacing.sm,
+  },
+  chipActive: { backgroundColor: colors.salesBg, borderColor: colors.primary, borderWidth: 1.5 },
+  chipText: { fontSize: font.small + 1, fontWeight: '600', flexShrink: 1 },
   row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.sm },
   rowLabel: { fontSize: font.body, color: colors.textMuted },
   rowValue: { fontSize: font.body, color: colors.text, fontWeight: '600' },

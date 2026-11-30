@@ -61,9 +61,9 @@ function MainTabs() {
         ),
       })}
     >
-      <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'Khata', tabBarLabel: 'Home', headerTitleAlign: 'center' }} />
+      <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'Khata', tabBarLabel: 'Home', headerTitleAlign: 'left', headerTitleStyle: { fontSize: 24, fontWeight: '800' } }} />
       <Tab.Screen name="AddSale" component={AddSaleScreen} options={{ title: 'Add Sale' }} />
-      <Tab.Screen name="Transactions" component={TransactionsScreen} />
+      <Tab.Screen name="Transactions" component={TransactionsScreen} options={{ title: 'Sales' }} />
       <Tab.Screen name="Reports" component={ReportsScreen} />
     </Tab.Navigator>
   );

@@ -46,11 +46,20 @@ export class Payment {
   @Prop({ required: true, enum: PaymentSource, type: String, default: PaymentSource.COLLECTION })
   source: PaymentSource;
 
+  /**
+   * Shared by every record written for one payment the user entered: one payment can be split over
+   * old dues and several sales, and it is shown and deleted as one. null only on records from before
+   * receipts existed (scripts/add-payment-receipts.js fills those in).
+   */
+  @Prop({ type: Types.ObjectId, default: null })
+  receiptId: Types.ObjectId | null;
+
   createdAt: Date;
 }
 
 export type PaymentDocument = HydratedDocument<Payment>;
 export const PaymentSchema = SchemaFactory.createForClass(Payment);
 PaymentSchema.index({ saleId: 1 });
+PaymentSchema.index({ receiptId: 1 });
 PaymentSchema.index({ customerId: 1, paymentDate: -1 });
 PaymentSchema.index({ paymentDate: -1, createdAt: -1 });

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { errorMessage } from '../api/client';
 import { useCreateSale } from '../api/hooks';
-import { Screen } from '../components/Screen';
 import { Banner } from '../components/ui';
 import { SaleForm } from '../forms/SaleForm';
 import { SaleFormValues, toSaleInput } from '../forms/saleSchema';
@@ -41,15 +40,13 @@ export function AddSaleScreen() {
   };
 
   return (
-    <Screen>
-      {banner && <Banner tone={banner.tone} message={banner.message} />}
-      <SaleForm
+    <SaleForm
+        header={banner && <Banner tone={banner.tone} message={banner.message} />}
         defaultValues={empty()}
         onSubmit={onSubmit}
         submitLabel="Save sale"
         // Keep the date so the next sale is quicker.
         resetAfterSubmit={(v) => ({ ...empty(), saleDate: v.saleDate })}
       />
-    </Screen>
   );
 }

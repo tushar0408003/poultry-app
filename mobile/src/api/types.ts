@@ -190,6 +190,8 @@ export interface Payment {
   paymentDate: string;
   transactionReference: string;
   source: PaymentSource;
+  /** Records with the same receiptId are one payment the user entered; null on old records. */
+  receiptId: string | null;
   createdAt: string;
 }
 

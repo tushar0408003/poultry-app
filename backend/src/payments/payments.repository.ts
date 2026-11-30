@@ -86,8 +86,12 @@ export class PaymentsRepository {
   }
 
 
-  async deleteById(id: Types.ObjectId, session?: ClientSession): Promise<void> {
-    await this.model.deleteOne({ _id: id }, { session }).exec();
+  findByReceipt(receiptId: Types.ObjectId, session?: ClientSession): Promise<Payment[]> {
+    return this.model.find({ receiptId }).session(session ?? null).lean<Payment[]>().exec();
+  }
+
+  async deleteByIds(ids: Types.ObjectId[], session?: ClientSession): Promise<void> {
+    await this.model.deleteMany({ _id: { $in: ids } }, { session }).exec();
   }
 
   /** Every payment of the customer: sale payments and those against old outstanding. */

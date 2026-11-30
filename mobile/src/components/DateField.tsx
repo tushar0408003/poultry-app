@@ -3,8 +3,8 @@ import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/d
 import { useState } from 'react';
 import { Keyboard, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, font, radius, spacing, touch } from '../theme';
-import { formatDate, fromDateString, toDateString, todayString } from '../utils/dates';
-import { Button } from './ui';
+import { formatDate, formatDateShort, fromDateString, toDateString, todayString } from '../utils/dates';
+import { Button, Chip } from './ui';
 
 /** Tappable date box that opens the native date picker. Value is "YYYY-MM-DD". */
 export function DateField({
@@ -13,15 +13,23 @@ export function DateField({
   allowFuture = false,
   minimumDate,
   compact,
+  pill,
+  chip,
 }: {
   value: string;
   onChange: (date: string) => void;
   allowFuture?: boolean;
   minimumDate?: string;
   compact?: boolean;
+  /** Small rounded button with a short date, for a header. */
+  pill?: boolean;
+  /** Filter chip: an empty value shows "Any date", and an x clears it (calls onChange('')). */
+  chip?: boolean;
 }) {
   const [iosOpen, setIosOpen] = useState(false);
-  const [iosDraft, setIosDraft] = useState(fromDateString(value));
+  // An empty value (chip filter with no date) opens the picker on today.
+  const current = value || todayString();
+  const [iosDraft, setIosDraft] = useState(fromDateString(current));
   const maximumDate = allowFuture ? undefined : fromDateString(todayString());
   const minDate = minimumDate ? fromDateString(minimumDate) : undefined;
 
@@ -30,30 +38,43 @@ export function DateField({
     Keyboard.dismiss();
     if (Platform.OS === 'android') {
       DateTimePickerAndroid.open({
-        value: fromDateString(value),
+        value: fromDateString(current),
         mode: 'date',
         maximumDate,
         minimumDate: minDate,
         onValueChange: (_, date) => onChange(toDateString(date)),
       });
     } else {
-      setIosDraft(fromDateString(value));
+      setIosDraft(fromDateString(current));
       setIosOpen(true);
     }
   };
 
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Date: ${formatDate(value)}. Tap to change`}
-        onPress={open}
-        style={[styles.box, compact && styles.compact]}
-      >
-        <Ionicons name="calendar-outline" size={20} color={colors.primary} />
-        <Text style={styles.text}>{value === todayString() ? `Today, ${formatDate(value)}` : formatDate(value)}</Text>
-        <Ionicons name="chevron-down" size={18} color={colors.textMuted} />
-      </Pressable>
+      {chip ? (
+        <Chip
+          label={value ? formatDateShort(value) : 'Any date'}
+          icon="calendar-outline"
+          active={!!value}
+          dropdown
+          onPress={open}
+          onClear={() => onChange('')}
+        />
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Date: ${formatDate(value)}. Tap to change`}
+          onPress={open}
+          style={[styles.box, compact && styles.compact, pill && styles.pill]}
+        >
+          <Ionicons name="calendar-outline" size={20} color={colors.primary} />
+          <Text style={[styles.text, pill && styles.pillText]}>
+            {pill ? formatDateShort(value) : value === todayString() ? `Today, ${formatDate(value)}` : formatDate(value)}
+          </Text>
+          <Ionicons name="chevron-down" size={pill ? 16 : 18} color={colors.textMuted} />
+        </Pressable>
+      )}
 
       {Platform.OS === 'ios' && (
         <Modal visible={iosOpen} transparent animationType="fade" onRequestClose={() => setIosOpen(false)}>
@@ -104,6 +125,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   compact: { minHeight: 44 },
+  pill: { minHeight: 44, borderRadius: radius.pill, borderWidth: 1, paddingHorizontal: spacing.md },
+  pillText: { flex: 0, fontSize: font.label, marginHorizontal: 6 },
   text: { flex: 1, fontSize: font.body + 1, color: colors.text, marginLeft: spacing.sm, fontWeight: '600' },
   overlay: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'center', padding: spacing.lg },
   sheet: { backgroundColor: colors.background, borderRadius: radius.lg, padding: spacing.lg },

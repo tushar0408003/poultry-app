@@ -147,7 +147,7 @@ describe('Supplier ledger (e2e)', () => {
 
     it('rejects payments above the balance, before the sale date, or in the future', async () => {
       const over = await post('/payments', { saleId, amount: 3000.01, paymentMode: 'ONLINE', paymentDate: '2026-10-05' }).expect(400);
-      expect(over.body.message).toMatch(/more than the balance due \(₹3,000\)/);
+      expect(over.body.message).toMatch(/more than the customer's total balance due \(₹3,000\)/);
       await post('/payments', { saleId, amount: 100, paymentMode: 'CASH', paymentDate: '2026-09-30' }).expect(400);
       await post('/payments', { saleId, amount: 100, paymentMode: 'CASH', paymentDate: '2099-01-01' }).expect(400);
       await post('/payments', { saleId, amount: 0, paymentMode: 'CASH' }).expect(400);
@@ -161,7 +161,7 @@ describe('Supplier ledger (e2e)', () => {
       [{ weight: 0 }, /weight/],
       [{ totalAmount: 0 }, /totalAmount/],
       [{ cashReceived: -1 }, /cashReceived/],
-      [{ cashReceived: 600, onlineReceived: 500 }, /cannot be more than the sale amount/],
+      [{ cashReceived: 600, onlineReceived: 500 }, /is more than the customer owes/],
       [{ saleDate: '2099-01-01' }, /future/],
       [{ saleDate: '2026-02-30' }, /YYYY-MM-DD/],
     ])('rejects %p', async (override, message) => {
@@ -304,7 +304,8 @@ describe('Supplier ledger (e2e)', () => {
       expect((await get('/dashboard/summary')).body.currentOutstanding.amount).toBe(before - 1500);
 
       const r = await del(`/sales/${saleId}`).expect(200);
-      expect(r.body.paymentsDeleted).toBe(3);
+      // Its 3000 part of the lump sum went with the receipt deleted above.
+      expect(r.body.paymentsDeleted).toBe(2);
       expect((await get(`/payments/customer/${shopA}`)).body.total).toBe(0);
       await get(`/sales/${saleId}`).expect(404);
     });
@@ -324,10 +325,50 @@ describe('Supplier ledger (e2e)', () => {
       expect(after.stats).toMatchObject({ sales: 1000, total: 2000, offlinePayment: 1500, outstandingBalance: 500, lastPaymentDate: '2026-10-12' });
       await patch(`/customers/${c.id}`, { outstanding: 999 }).expect(400);
 
+      // Deleting the old-dues part removes the whole receipt, the sale's 500 too.
       const del1 = await del(`/payments/${res.body.payments[0].id}`).expect(200);
-      expect(del1.body.sale).toBeNull();
-      expect((await get(`/customers/${c.id}`)).body.stats.outstandingBalance).toBe(1500);
+      expect(del1.body.sale).toMatchObject({ id: s, status: 'UNPAID' });
+      expect((await get(`/customers/${c.id}`)).body.stats.outstandingBalance).toBe(2000);
       await del(`/sales/${s}`).expect(200);
+    });
+
+    it('takes what is paid at a sale as one payment, up to old due + sales - paid', async () => {
+      const c = (await post('/customers', { ownerName: 'Pays Extra', outstanding: 300 }).expect(201)).body;
+      const old = (await post('/sales', { customerId: c.id, saleDate: '2026-10-12', weight: 1, totalAmount: 200 }).expect(201)).body.id;
+      const sale = { customerId: c.id, saleDate: '2026-10-13', weight: 5, totalAmount: 1000 };
+      // Owes 300 old due + 200 older sale = 500, so at most 1500 can be paid with this sale.
+      const tooMuch = await post('/sales', { ...sale, cashReceived: 1000, onlineReceived: 500.01 }).expect(400);
+      expect(tooMuch.body.message).toMatch(/old due ₹500 \+ this sale ₹1,000 = ₹1,500/);
+
+      const res = await post('/sales', { ...sale, cashReceived: 1200, onlineReceived: 100 }).expect(201);
+      expect(res.body).toMatchObject({ cashReceived: 1200, onlineReceived: 100, status: 'PAID' });
+      expect(res.body.payments.map((p: { amount: number }) => p.amount).sort()).toEqual([100, 1200]);
+      expect((await get(`/sales/${old}`)).body.status).toBe('UNPAID');
+      const after = (await get(`/customers/${c.id}`)).body;
+      // 300 old dues + 1200 sales - 1300 paid
+      expect(after.stats).toMatchObject({ outstandingBalance: 200, offlinePayment: 1200, onlinePayment: 100 });
+      // Editing: still up to 500 + 1000 in total.
+      await patch(`/sales/${res.body.id}`, { cashReceived: 1400.01 }).expect(400);
+      await patch(`/sales/${res.body.id}`, { cashReceived: 1150, onlineReceived: 150 }).expect(200);
+
+      await del(`/sales/${res.body.id}`).expect(200);
+      expect((await get(`/customers/${c.id}`)).body.stats.outstandingBalance).toBe(500);
+      await del(`/sales/${old}`).expect(200);
+    });
+
+    it('records money above the sale as one payment, and deletes it as one', async () => {
+      const c = (await post('/customers', { ownerName: 'One Receipt', outstanding: 400 }).expect(201)).body;
+      // 1000 online on a 600 sale: 600 pays the sale, 400 pays the old dues, all in one payment.
+      const sale = (await post('/sales', { customerId: c.id, saleDate: '2026-10-14', weight: 3, totalAmount: 600, onlineReceived: 1000 }).expect(201)).body;
+      const parts = (await get(`/payments/customer/${c.id}`)).body.items as { id: string; amount: number }[];
+      expect(parts.map((p) => p.amount)).toEqual([1000]);
+      expect((await get(`/customers/${c.id}`)).body.stats.outstandingBalance).toBe(0);
+
+      await del(`/payments/${parts[0].id}`).expect(200);
+      expect((await get(`/payments/customer/${c.id}`)).body.total).toBe(0);
+      expect((await get(`/customers/${c.id}`)).body.stats.outstandingBalance).toBe(1000);
+      expect((await get(`/sales/${sale.id}`)).body.status).toBe('UNPAID');
+      await del(`/sales/${sale.id}`).expect(200);
     });
   });
 

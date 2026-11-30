@@ -12,6 +12,8 @@ export interface PaymentResponse {
   paymentDate: string;
   transactionReference: string;
   source: PaymentSource;
+  /** Records with the same receiptId are one payment the user entered. */
+  receiptId: string | null;
   createdAt: Date;
 }
 

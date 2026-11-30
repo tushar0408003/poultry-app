@@ -60,7 +60,7 @@ export const useCustomers = (search?: string) =>
   });
 
 export const useCustomer = (id: string) =>
-  useQuery({ queryKey: queryKeys.customer(id), queryFn: () => customersApi.get(id) });
+  useQuery({ queryKey: queryKeys.customer(id), queryFn: () => customersApi.get(id), enabled: !!id });
 
 export const useCustomerPayments = (id: string) =>
   useInfiniteQuery({

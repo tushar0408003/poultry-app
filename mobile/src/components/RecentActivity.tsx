@@ -5,8 +5,9 @@ import type { Payment, Sale } from '../api/types';
 import { colors, font, radius, spacing } from '../theme';
 import { formatDateShort } from '../utils/dates';
 import { formatINR, formatKg } from '../utils/money';
+import { mergeReceipts, type Receipt } from '../utils/receipts';
 import { StatusBadge } from './ledger';
-import { EmptyState } from './ui';
+import { Avatar, EmptyState } from './ui';
 
 type Tab = 'sales' | 'payments';
 
@@ -26,12 +27,14 @@ export function RecentActivity({
   onSeeAllSales: () => void;
 }) {
   const [tab, setTab] = useState<Tab>('sales');
+  // The server sends extra records so a payment split into parts is not cut off; show 5 payments.
+  const receipts = mergeReceipts(payments).slice(0, 5);
 
   return (
     <View style={styles.card}>
       <View style={styles.tabs}>
         <TabButton label="Sales" count={sales.length} icon="receipt-outline" active={tab === 'sales'} onPress={() => setTab('sales')} />
-        <TabButton label="Payments" count={payments.length} icon="wallet-outline" active={tab === 'payments'} onPress={() => setTab('payments')} />
+        <TabButton label="Payments" count={receipts.length} icon="wallet-outline" active={tab === 'payments'} onPress={() => setTab('payments')} />
       </View>
 
       {tab === 'sales' ? (
@@ -48,10 +51,10 @@ export function RecentActivity({
             </Pressable>
           </>
         )
-      ) : payments.length === 0 ? (
+      ) : receipts.length === 0 ? (
         <EmptyState icon="wallet-outline" message="No payments received yet." />
       ) : (
-        payments.map((p, i) => <PaymentItem key={p.id} payment={p} last={i === payments.length - 1} />)
+        receipts.map((p, i) => <PaymentItem key={p.id} payment={p} last={i === receipts.length - 1} />)
       )}
     </View>
   );
@@ -86,19 +89,11 @@ function TabButton({
   );
 }
 
-function Avatar({ name, bg, fg }: { name: string; bg: string; fg: string }) {
-  return (
-    <View style={[styles.avatar, { backgroundColor: bg }]}>
-      <Text style={[styles.avatarText, { color: fg }]}>{name.trim().charAt(0).toUpperCase() || '?'}</Text>
-    </View>
-  );
-}
-
 function SaleItem({ sale, last, onPress }: { sale: Sale; last: boolean; onPress: () => void }) {
   const name = sale.customer?.ownerName ?? 'Unknown customer';
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.item, !last && styles.divider, pressed && styles.pressed]}>
-      <Avatar name={name} bg={colors.salesBg} fg={colors.sales} />
+      <Avatar name={name} size={42} />
       <View style={styles.middle}>
         <Text style={styles.title} numberOfLines={1}>
           {name}
@@ -115,7 +110,7 @@ function SaleItem({ sale, last, onPress }: { sale: Sale; last: boolean; onPress:
   );
 }
 
-function PaymentItem({ payment, last }: { payment: Payment; last: boolean }) {
+function PaymentItem({ payment, last }: { payment: Receipt; last: boolean }) {
   const online = payment.paymentMode === 'ONLINE';
   return (
     <View style={[styles.item, !last && styles.divider]}>
@@ -127,8 +122,8 @@ function PaymentItem({ payment, last }: { payment: Payment; last: boolean }) {
           {payment.customer?.ownerName ?? 'Unknown customer'}
         </Text>
         <Text style={styles.sub} numberOfLines={1}>
-          {formatDateShort(payment.paymentDate)} · {online ? 'Online' : 'Cash'}
-          {payment.source === 'SALE_ENTRY' ? ' · with sale' : ''}
+          {formatDateShort(payment.paymentDate)} · {payment.modeLabel}
+          {payment.covers ? ` · ${payment.covers}` : payment.source === 'SALE_ENTRY' ? ' · with sale' : ''}
         </Text>
       </View>
       <View style={styles.right}>
@@ -186,7 +181,6 @@ const styles = StyleSheet.create({
   divider: { borderBottomWidth: 1, borderBottomColor: colors.border },
   pressed: { backgroundColor: colors.surface },
   avatar: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontSize: font.body + 1, fontWeight: '800' },
   middle: { flex: 1 },
   title: { fontSize: font.body, fontWeight: '700', color: colors.text },
   sub: { fontSize: font.small, color: colors.textMuted, marginTop: 2 },
