@@ -3,10 +3,12 @@ import { useEffect, useLayoutEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { errorMessage } from '../api/client';
-import { useCreateCustomer, useCustomer, useUpdateCustomer } from '../api/hooks';
+import { Alert, Pressable, StyleSheet, Text } from 'react-native';
+import { useCreateCustomer, useCustomer, useDeleteCustomer, useUpdateCustomer } from '../api/hooks';
 import { Screen } from '../components/Screen';
 import { Banner, Button, Field, Input, Loading } from '../components/ui';
 import type { RootScreenProps } from '../navigation/types';
+import { colors, font, spacing } from '../theme';
 
 const schema = z.object({
   ownerName: z.string().trim().min(1, 'Customer name is required').max(120),
@@ -27,6 +29,7 @@ export function CustomerFormScreen({ route, navigation }: RootScreenProps<'Custo
   const existing = useCustomer(id ?? '');
   const create = useCreateCustomer();
   const update = useUpdateCustomer(id ?? '');
+  const deleteCustomer = useDeleteCustomer();
 
   const {
     control,
@@ -65,6 +68,35 @@ export function CustomerFormScreen({ route, navigation }: RootScreenProps<'Custo
     }
   });
 
+  const confirmDelete = () => {
+    const c = existing.data;
+    if (!id || !c) return;
+    const s = c.stats;
+    const hasHistory = s.salesCount > 0 || s.onlinePayment + s.offlinePayment > 0;
+    Alert.alert(
+      'Delete customer?',
+      hasHistory
+        ? `${c.ownerName} and all their history (${s.salesCount} sale${s.salesCount === 1 ? '' : 's'} and every payment received) will be deleted. This cannot be undone.`
+        : `${c.ownerName} will be removed. This cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteCustomer.mutateAsync(id);
+              // Their profile is gone too, so go back past it.
+              navigation.popToTop();
+            } catch (e) {
+              Alert.alert('Could not delete', errorMessage(e));
+            }
+          },
+        },
+      ],
+    );
+  };
+
   const text = (name: keyof CustomerFormValues, label: string, props: Partial<React.ComponentProps<typeof Input>> = {}) => (
     <Field label={label} error={errors[name]?.message}>
       <Controller
@@ -85,6 +117,24 @@ export function CustomerFormScreen({ route, navigation }: RootScreenProps<'Custo
       {text('address', 'Address (optional)', { multiline: true })}
       {text('outstanding', 'Outstanding ₹', { keyboardType: 'decimal-pad', placeholder: 'Old dues before using the app, 0 if none' })}
       <Button title={id ? 'Save changes' : 'Add customer'} icon="checkmark" onPress={submit} loading={isSubmitting} />
+
+      {/* Destructive, so it lives here behind "Edit" and not on the profile people scroll through. */}
+      {id && existing.data && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={confirmDelete}
+          disabled={deleteCustomer.isPending}
+          hitSlop={8}
+          style={({ pressed }) => [styles.delete, (pressed || deleteCustomer.isPending) && { opacity: 0.6 }]}
+        >
+          <Text style={styles.deleteText}>{deleteCustomer.isPending ? 'Deleting…' : 'Delete customer'}</Text>
+        </Pressable>
+      )}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  delete: { alignSelf: 'center', marginTop: spacing.xxl, paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
+  deleteText: { fontSize: font.label, fontWeight: '700', color: colors.danger },
+});

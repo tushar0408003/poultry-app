@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorMessage } from '../api/client';
 import { useSuppliers } from '../api/hooks';
 import { colors, font, spacing } from '../theme';
@@ -15,7 +14,6 @@ export function SuppliersList({ onOpen }: { onOpen: (id: string) => void }) {
   const debounced = useDebounced(search.trim());
   const { data, isLoading, error, refetch } = useSuppliers(debounced || undefined);
   const pull = usePullToRefresh(refetch);
-  const { bottom } = useSafeAreaInsets();
 
   const totalDue = (data ?? []).reduce((s, x) => s + x.stats.balance, 0);
 
@@ -24,7 +22,7 @@ export function SuppliersList({ onOpen }: { onOpen: (id: string) => void }) {
       style={{ backgroundColor: colors.background }}
       data={data ?? []}
       keyExtractor={(s) => s.id}
-      contentContainerStyle={{ paddingBottom: bottom + spacing.lg }}
+      contentContainerStyle={{ paddingBottom: spacing.lg }}
       {...pull}
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={

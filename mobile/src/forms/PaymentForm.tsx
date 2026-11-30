@@ -35,6 +35,7 @@ export function PaymentForm({
   amountLabel = 'Amount received',
   maxPaise = duePaise,
   maxLabel,
+  initial,
 }: {
   duePaise: number;
   minimumDate?: string;
@@ -48,6 +49,8 @@ export function PaymentForm({
   maxPaise?: number;
   /** Names that larger amount, e.g. "All dues". */
   maxLabel?: string;
+  /** Values to start from, when editing a payment. */
+  initial?: { amount: string; paymentMode: PaymentMode; paymentDate: string; transactionReference: string };
 }) {
   const canPayMore = maxPaise > duePaise && !!maxLabel;
   const {
@@ -58,7 +61,7 @@ export function PaymentForm({
     formState: { errors, isSubmitting },
   } = useForm<PaymentFormValues>({
     resolver: zodResolver(makeSchema(canPayMore ? maxPaise : duePaise, canPayMore ? maxLabel! : dueLabel)),
-    defaultValues: { amount: '', paymentMode: 'CASH', paymentDate: todayString(), transactionReference: '' },
+    defaultValues: initial ?? { amount: '', paymentMode: 'CASH', paymentDate: todayString(), transactionReference: '' },
   });
   const mode = useWatch({ control, name: 'paymentMode' });
   const amountPaise = toPaise(useWatch({ control, name: 'amount' })) ?? 0;

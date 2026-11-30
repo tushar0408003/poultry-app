@@ -1,12 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useLayoutEffect } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import { Text, View } from 'react-native';
 import { z } from 'zod';
 import { errorMessage } from '../api/client';
 import { useCreateSupplier, useSupplier, useUpdateSupplier } from '../api/hooks';
 import { Screen } from '../components/Screen';
-import { Banner, Button, Field, Input, Loading } from '../components/ui';
+import { Banner, Button, Card, Field, Input, Loading, Row } from '../components/ui';
 import type { RootScreenProps } from '../navigation/types';
+import { colors, font, spacing } from '../theme';
+import { formatKg, paiseToINR, toGrams, toPaise } from '../utils/money';
 
 const amount = (example: string) =>
   z
@@ -46,6 +49,13 @@ export function SupplierFormScreen({ route, navigation }: RootScreenProps<'Suppl
     resolver: zodResolver(schema),
     defaultValues: { ownerName: '', phone: '', address: '', rate: '', weight: '', outstanding: '' },
   });
+
+  // New supplier: weight x rate is their first purchase, added to the old outstanding.
+  const watched = useWatch({ control });
+  const grams = toGrams(watched.weight ?? '') ?? 0;
+  const ratePaise = toPaise(watched.rate ?? '') ?? 0;
+  const purchasePaise = Math.round((grams * ratePaise) / 1000); // same rounding as the server
+  const oldPaise = toPaise(watched.outstanding ?? '') ?? 0;
 
   useLayoutEffect(() => navigation.setOptions({ title: id ? 'Edit supplier' : 'New supplier' }), [navigation, id]);
 
@@ -92,8 +102,21 @@ export function SupplierFormScreen({ route, navigation }: RootScreenProps<'Suppl
       {text('phone', 'Phone number (optional)', { keyboardType: 'phone-pad' })}
       {text('address', 'Address (optional)', { multiline: true })}
       {text('rate', 'Rate ₹ per kg', { keyboardType: 'decimal-pad', placeholder: 'e.g. 95' })}
-      {text('weight', 'Weight kg (optional)', { keyboardType: 'decimal-pad', placeholder: 'e.g. 500' })}
-      {text('outstanding', 'Outstanding ₹', { keyboardType: 'decimal-pad', placeholder: 'Old dues you owe them, 0 if none' })}
+      {text('weight', id ? 'Weight kg (optional)' : 'Weight bought now, kg (optional)', { keyboardType: 'decimal-pad', placeholder: 'e.g. 500' })}
+      {text('outstanding', 'Old outstanding ₹', { keyboardType: 'decimal-pad', placeholder: 'Old dues you owe them, 0 if none' })}
+      {!id && (purchasePaise > 0 || oldPaise > 0) && (
+        <Card style={{ marginBottom: spacing.lg }}>
+          {purchasePaise > 0 && (
+            <Text style={{ fontSize: font.small, color: colors.textMuted, marginBottom: spacing.xs }}>
+              Purchase: {formatKg(grams / 1000)} × {paiseToINR(ratePaise)}/kg
+            </Text>
+          )}
+          <Row label="Old outstanding" value={paiseToINR(oldPaise)} />
+          <Row label="+ Purchase" value={paiseToINR(purchasePaise)} />
+          <View style={{ height: 1, backgroundColor: colors.border, marginVertical: spacing.xs }} />
+          <Row label="You will owe them" value={paiseToINR(oldPaise + purchasePaise)} color={colors.due} bold />
+        </Card>
+      )}
       <Button title={id ? 'Save changes' : 'Add supplier'} icon="checkmark" onPress={submit} loading={isSubmitting} />
     </Screen>
   );

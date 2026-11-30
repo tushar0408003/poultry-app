@@ -246,6 +246,8 @@ export interface PeriodSummary {
   to: string;
   sales: { count: number; totalWeight: number; totalAmount: number; paidSoFar: number; stillUnpaid: number };
   collections: { count: number; cash: number; online: number; total: number };
+  /** Purchases from suppliers by purchase date: the cost side of profit. */
+  purchases: { count: number; totalWeight: number; totalAmount: number };
 }
 
 export interface CurrentOutstanding {
@@ -261,13 +263,14 @@ export interface SeriesPoint {
   cash: number;
   online: number;
   collected: number;
+  /** Purchase cost in this bucket; profit = sales - purchases. */
+  purchases: number;
 }
 
 export type ReportKind = 'day' | 'week' | 'month' | 'custom';
 
 export interface Report extends PeriodSummary {
   kind: ReportKind;
-  currentOutstanding: CurrentOutstanding;
   previous: PeriodSummary;
   comparison: { totalWeight: number | null; totalSales: number | null; totalCollected: number | null };
   series: { granularity: 'day' | 'month'; points: SeriesPoint[] };

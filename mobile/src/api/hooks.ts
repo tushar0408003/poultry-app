@@ -137,6 +137,14 @@ export function useAllocatePayment(customerId: string) {
   });
 }
 
+export const usePaymentReceipt = (id: string) =>
+  useQuery({ queryKey: ['paymentReceipt', id] as const, queryFn: () => paymentsApi.receipt(id) });
+
+export function useUpdatePayment(id: string) {
+  const invalidate = useInvalidateAll();
+  return useMutation({ mutationFn: (input: PaymentInput) => paymentsApi.update(id, input), onSuccess: invalidate });
+}
+
 export function useDeletePayment() {
   const invalidate = useInvalidateAll();
   return useMutation({ mutationFn: (id: string) => paymentsApi.remove(id), onSuccess: invalidate });

@@ -8,8 +8,8 @@ import { Supplier } from './supplier.schema';
 export class SuppliersRepository {
   constructor(@InjectModel(Supplier.name) private readonly model: Model<Supplier>) {}
 
-  async create(data: Omit<Supplier, '_id' | 'createdAt' | 'updatedAt'>): Promise<Supplier> {
-    const doc = await this.model.create(data);
+  async create(data: Omit<Supplier, '_id' | 'createdAt' | 'updatedAt'>, session?: ClientSession): Promise<Supplier> {
+    const [doc] = await this.model.create([data], { session });
     return doc.toObject();
   }
 

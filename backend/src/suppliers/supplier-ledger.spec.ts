@@ -75,3 +75,27 @@ describe('SuppliersService.addPayment', () => {
     );
   });
 });
+
+describe('SuppliersService.create', () => {
+  it('records the weight entered with a new supplier as their first purchase', async () => {
+    const written: Record<string, unknown>[] = [];
+    const id = new Types.ObjectId();
+    const svc = new SuppliersService(
+      { create: async (d: object) => ({ _id: id, ...d }), findById: async () => ({ ...supplier, _id: id }) } as never,
+      {
+        create: async (d: Record<string, unknown>) => (written.push(d), d),
+        supplierStats: async () => [],
+      } as never,
+      { totals: async () => [] } as never,
+      { run: <T>(work: (s: undefined) => Promise<T>) => work(undefined) } as never,
+      { today: () => day('2026-11-18') } as never,
+    );
+    await svc.create({ ownerName: 'Ravi Farms', rate: 95.5, weight: 500.25, outstanding: 1000 });
+    // 500.25 kg x ₹95.50 = ₹47,773.875, rounded to ₹47,773.88
+    expect(written).toEqual([expect.objectContaining({ supplierId: id, weightGrams: 500_250, ratePaise: 9_550, totalPaise: 4_777_388, cashPaidPaise: 0 })]);
+
+    written.length = 0;
+    await svc.create({ ownerName: 'No weight', rate: 95, outstanding: 0 });
+    expect(written).toEqual([]);
+  });
+});

@@ -1,11 +1,10 @@
 import { useLayoutEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorMessage } from '../api/client';
 import { useCustomers } from '../api/hooks';
 import { SuppliersList } from '../components/SuppliersList';
 import { Avatar, EmptyState, ErrorState, IconButton, Input, Loading, Segmented } from '../components/ui';
-import type { RootScreenProps } from '../navigation/types';
+import type { TabScreenProps } from '../navigation/types';
 import { colors, font, spacing } from '../theme';
 import { formatINR } from '../utils/money';
 import { useDebounced } from '../utils/useDebounced';
@@ -14,8 +13,10 @@ import { usePullToRefresh } from '../utils/usePullToRefresh';
 type Section = 'customers' | 'suppliers';
 
 /** Customers and suppliers in one place, switched with a two-way toggle at the top. */
-export function CustomersScreen({ navigation, route }: RootScreenProps<'Customers'>) {
-  const [section, setSection] = useState<Section>(route.params?.section ?? 'customers');
+export function CustomersScreen({ navigation, route }: TabScreenProps<'Customers'>) {
+  // Kept in the route, so navigate('Customers', { section }) switches it even though the tab stays mounted.
+  const section: Section = route.params?.section ?? 'customers';
+  const setSection = (s: Section) => navigation.setParams({ section: s });
 
   useLayoutEffect(() => {
     const isSuppliers = section === 'suppliers';
@@ -57,7 +58,6 @@ function CustomersList({ onOpen }: { onOpen: (id: string) => void }) {
   const debounced = useDebounced(search.trim());
   const { data, isLoading, error, refetch } = useCustomers(debounced || undefined);
   const pull = usePullToRefresh(refetch);
-  const { bottom } = useSafeAreaInsets();
 
   // Highest due first: that is who the owner calls first.
   const sorted = [...(data ?? [])].sort((a, b) => b.stats.outstandingBalance - a.stats.outstandingBalance);
@@ -68,7 +68,7 @@ function CustomersList({ onOpen }: { onOpen: (id: string) => void }) {
       style={{ backgroundColor: colors.background }}
       data={sorted}
       keyExtractor={(c) => c.id}
-      contentContainerStyle={{ paddingBottom: bottom + spacing.lg }}
+      contentContainerStyle={{ paddingBottom: spacing.lg }}
       {...pull}
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={

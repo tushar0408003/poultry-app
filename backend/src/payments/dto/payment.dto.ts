@@ -6,7 +6,7 @@ import { PaymentMode } from '../payment.schema';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
-class PaymentFieldsDto {
+export class PaymentFieldsDto {
   @IsRupees(0.01)
   amount: number;
 
@@ -24,6 +24,9 @@ class PaymentFieldsDto {
   @MaxLength(100)
   transactionReference?: string;
 }
+
+/** Editing a payment: its new amount, mode, date and reference, for the whole payment the user entered. */
+export class UpdatePaymentDto extends PaymentFieldsDto {}
 
 /** A payment against one specific sale. */
 export class CreatePaymentDto extends PaymentFieldsDto {

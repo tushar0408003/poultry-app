@@ -1,14 +1,14 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useLayoutEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../api/client';
 import { useDashboard } from '../api/hooks';
 import { useAuth } from '../auth/AuthContext';
+import { CustomerPicker } from '../components/CustomerPicker';
 import { DateField } from '../components/DateField';
 import { RecentActivity } from '../components/RecentActivity';
 import { Screen } from '../components/Screen';
 import { HeroStat, StatStrip } from '../components/StatCard';
-import { ErrorState, IconButton, Loading, SectionTitle } from '../components/ui';
+import { Button, ErrorState, IconButton, Loading, SectionTitle } from '../components/ui';
 import type { TabScreenProps } from '../navigation/types';
 import { colors, font, spacing } from '../theme';
 import { formatDate, todayString } from '../utils/dates';
@@ -25,16 +25,6 @@ export function DashboardScreen({ navigation }: TabScreenProps<'Dashboard'>) {
     navigation.setOptions({
       headerRight: () => (
         <View style={styles.headerRight}>
-          <DateField value={date} onChange={setDate} pill />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Customers and suppliers"
-            hitSlop={8}
-            onPress={() => navigation.navigate('Customers')}
-            style={({ pressed }) => [styles.people, pressed && { opacity: 0.7 }]}
-          >
-            <Ionicons name="people" size={22} color={colors.primary} />
-          </Pressable>
           <IconButton
             icon="ellipsis-vertical"
             label="Settings"
@@ -64,7 +54,7 @@ export function DashboardScreen({ navigation }: TabScreenProps<'Dashboard'>) {
         </View>
       ),
     });
-  }, [navigation, logout, date]);
+  }, [navigation, logout]);
 
   const isToday = date === todayString();
 
@@ -82,13 +72,19 @@ export function DashboardScreen({ navigation }: TabScreenProps<'Dashboard'>) {
                 from {data.currentOutstanding.customers} customer
                 {data.currentOutstanding.customers === 1 ? '' : 's'}
               </Text>
-              <Pressable accessibilityRole="link" hitSlop={10} onPress={() => navigation.navigate('Customers')}>
+              <Pressable accessibilityRole="link" hitSlop={10} onPress={() => navigation.navigate('Customers', { section: 'customers' })}>
                 <Text style={styles.link}>See who owes →</Text>
               </Pressable>
             </View>
+            <CustomerPicker
+              value={null}
+              onChange={(c) => c && navigation.navigate('CollectPayment', { customerId: c.id })}
+              renderTrigger={(open) => <Button title="Receive payment" variant="success" icon="cash-outline" onPress={open} />}
+            />
           </HeroStat>
 
-          <SectionTitle>{isToday ? 'Today' : `On ${formatDate(date)}`}</SectionTitle>
+          {/* The date only changes this section, so it sits here and not in the header. */}
+          <SectionTitle right={<DateField value={date} onChange={setDate} pill />}>{isToday ? 'Today' : `On ${formatDate(date)}`}</SectionTitle>
           <StatStrip
             items={[
               {
@@ -117,7 +113,13 @@ export function DashboardScreen({ navigation }: TabScreenProps<'Dashboard'>) {
             sales={data.recentSales}
             payments={data.recentPayments}
             onOpenSale={(id) => navigation.navigate('SaleDetail', { id })}
+            onOpenPayment={(p) =>
+              p.source === 'SALE_ENTRY' && p.saleId
+                ? navigation.navigate('SaleDetail', { id: p.saleId })
+                : navigation.navigate('EditPayment', { id: p.id })
+            }
             onSeeAllSales={() => navigation.navigate('Transactions')}
+            onAddSale={() => navigation.navigate('AddSale')}
           />
         </>
       )}
@@ -126,15 +128,6 @@ export function DashboardScreen({ navigation }: TabScreenProps<'Dashboard'>) {
 }
 
 const styles = StyleSheet.create({
-  // Tinted round button so it reads as tappable, with room before the title.
-  people: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.salesBg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',

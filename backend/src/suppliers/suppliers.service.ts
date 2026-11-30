@@ -6,6 +6,7 @@ import { formatInr, gramsToKg, kgToGrams, paiseToRupees, rupeesToPaise } from '.
 import { TransactionService } from '../database/transaction.service';
 import { PaymentMode } from '../payments/payment.schema';
 import { PurchasesRepository } from '../purchases/purchases.repository';
+import { purchaseTotalPaise } from '../purchases/purchases.service';
 import { CreateSupplierPaymentDto } from './dto/supplier-payment.dto';
 import { CreateSupplierDto, UpdateSupplierDto } from './dto/supplier.dto';
 import { SupplierPaymentsRepository } from './supplier-payments.repository';
@@ -31,16 +32,43 @@ export class SuppliersService {
     private readonly clock: BusinessClock,
   ) {}
 
+  /**
+   * Adds the supplier. A weight entered with a new supplier is their first purchase (weight x rate, dated
+   * today, nothing paid yet), so what you owe them is old outstanding + that purchase.
+   */
   async create(dto: CreateSupplierDto): Promise<SupplierResponse> {
-    const created = await this.suppliers.create({
-      ownerName: dto.ownerName,
-      phone: dto.phone ?? '',
-      address: dto.address ?? '',
-      outstandingPaise: rupeesToPaise(dto.outstanding),
-      ratePaise: rupeesToPaise(dto.rate),
-      weightGrams: kgToGrams(dto.weight ?? 0),
+    const ratePaise = rupeesToPaise(dto.rate);
+    const weightGrams = kgToGrams(dto.weight ?? 0);
+    const id = await this.tx.run(async (session) => {
+      const created = await this.suppliers.create(
+        {
+          ownerName: dto.ownerName,
+          phone: dto.phone ?? '',
+          address: dto.address ?? '',
+          outstandingPaise: rupeesToPaise(dto.outstanding),
+          ratePaise,
+          weightGrams,
+        },
+        session,
+      );
+      if (weightGrams > 0 && ratePaise > 0) {
+        await this.purchases.create(
+          {
+            supplierId: created._id,
+            purchaseDate: this.clock.today(),
+            weightGrams,
+            ratePaise,
+            totalPaise: purchaseTotalPaise(weightGrams, ratePaise),
+            cashPaidPaise: 0,
+            onlinePaidPaise: 0,
+            notes: 'Entered with the new supplier',
+          },
+          session,
+        );
+      }
+      return created._id;
     });
-    return toSupplierResponse(created);
+    return this.get(id);
   }
 
   /** All suppliers with their purchase/payment totals and the balance still owed to them. */

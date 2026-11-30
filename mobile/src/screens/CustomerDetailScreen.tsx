@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../api/client';
-import { useCustomer, useCustomerPayments, useDeleteCustomer, useSalesInfinite } from '../api/hooks';
+import { useCustomer, useCustomerPayments, useSalesInfinite } from '../api/hooks';
 import { PaymentRow, SaleRow } from '../components/ledger';
 import { Screen } from '../components/Screen';
 import { HeroStat, StatStrip } from '../components/StatCard';
@@ -19,7 +19,6 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
   const { data: customer, isLoading, error, refetch } = useCustomer(id);
   const sales = useSalesInfinite({ customerId: id });
   const payments = useCustomerPayments(id);
-  const deleteCustomer = useDeleteCustomer();
   const [tab, setTab] = useState<'sales' | 'payments'>('sales');
   const pull = usePullToRefresh(() => Promise.all([refetch(), sales.refetch(), payments.refetch()]));
 
@@ -54,30 +53,6 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
   const saleItems = sales.data?.pages.flatMap((p) => p.items) ?? [];
   const paymentItems = mergeReceipts(payments.data?.pages.flatMap((p) => p.items) ?? []);
   const active = tab === 'sales' ? sales : payments;
-
-  const hasHistory = s.salesCount > 0 || s.onlinePayment + s.offlinePayment > 0;
-  const confirmDelete = () =>
-    Alert.alert(
-      'Delete customer?',
-      hasHistory
-        ? `${customer.ownerName} and all their history (${s.salesCount} sale${s.salesCount === 1 ? '' : 's'} and every payment received) will be deleted. This cannot be undone.`
-        : `${customer.ownerName} will be removed. This cannot be undone.`,
-      [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteCustomer.mutateAsync(id);
-            navigation.goBack();
-          } catch (e) {
-            Alert.alert('Could not delete', errorMessage(e));
-          }
-        },
-      },
-      ],
-    );
 
   return (
     <Screen
@@ -145,7 +120,7 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
           <ErrorState message={errorMessage(active.error)} onRetry={active.refetch} />
         ) : tab === 'sales' ? (
           saleItems.length === 0 ? (
-            <EmptyState message="No sales yet." />
+            <EmptyState message="No sales yet." action={{ label: 'Add a sale', onPress: () => navigation.navigate('Main', { screen: 'AddSale' }) }} />
           ) : (
             saleItems.map((sale) => (
               <SaleRow
@@ -161,7 +136,15 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
         ) : (
           <View style={{ paddingHorizontal: spacing.lg }}>
             {paymentItems.map((p) => (
-              <PaymentRow key={p.id} payment={p} />
+              <PaymentRow
+                key={p.id}
+                payment={p}
+                onPress={() =>
+                  p.source === 'SALE_ENTRY' && p.saleId
+                    ? navigation.navigate('EditSale', { id: p.saleId })
+                    : navigation.navigate('EditPayment', { id: p.id })
+                }
+              />
             ))}
           </View>
         )}
@@ -170,16 +153,6 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
         <Button title="Load more" variant="secondary" onPress={() => active.fetchNextPage()} loading={active.isFetchingNextPage} style={{ marginTop: spacing.md }} />
       )}
 
-      {/* Destructive, so quiet and at the very bottom. */}
-      <Pressable
-        accessibilityRole="button"
-        onPress={confirmDelete}
-        disabled={deleteCustomer.isPending}
-        hitSlop={8}
-        style={({ pressed }) => [styles.delete, (pressed || deleteCustomer.isPending) && { opacity: 0.6 }]}
-      >
-        <Text style={styles.deleteText}>{deleteCustomer.isPending ? 'Deleting…' : 'Delete customer'}</Text>
-      </Pressable>
     </Screen>
   );
 }
@@ -189,8 +162,6 @@ const styles = StyleSheet.create({
   headerName: { fontSize: font.title, fontWeight: '700', color: colors.text, flexShrink: 1 },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
   contact: { fontSize: font.label, color: colors.textMuted, marginBottom: spacing.md },
-  delete: { alignSelf: 'center', marginTop: spacing.xl, paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
-  deleteText: { fontSize: font.label, fontWeight: '700', color: colors.danger },
   list: { padding: 0, overflow: 'hidden', marginTop: spacing.md },
   actions: { flexDirection: 'row', gap: spacing.md },
 });

@@ -83,7 +83,10 @@ export function TransactionsScreen({ navigation }: TabScreenProps<'Transactions'
         ) : error ? (
           <ErrorState message={errorMessage(error)} onRetry={refetch} />
         ) : (
-          <EmptyState message={hasFilters ? 'No sales match these filters.' : 'No sales recorded yet.'} />
+          <EmptyState
+            message={hasFilters ? 'No sales match these filters.' : 'No sales recorded yet.'}
+            action={hasFilters ? undefined : { label: 'Add your first sale', onPress: () => navigation.navigate('AddSale') }}
+          />
         )
       }
       ListFooterComponent={isFetchingNextPage ? <ActivityIndicator style={{ margin: spacing.lg }} /> : undefined}

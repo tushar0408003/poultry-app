@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorMessage } from '../api/client';
@@ -20,6 +20,7 @@ export function CustomerPicker({
   error,
   placeholder = 'Select customer',
   chip,
+  renderTrigger,
 }: {
   value: CustomerSummary | null;
   onChange: (c: CustomerSummary | null) => void;
@@ -27,6 +28,8 @@ export function CustomerPicker({
   placeholder?: string;
   /** Filter chip with an x to clear, in place of the full-width box. */
   chip?: boolean;
+  /** Your own button in place of the box or chip, e.g. "Receive payment" that opens the list. */
+  renderTrigger?: (open: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -65,7 +68,9 @@ export function CustomerPicker({
 
   return (
     <>
-      {chip ? (
+      {renderTrigger ? (
+        renderTrigger(() => setOpen(true))
+      ) : chip ? (
         <Chip
           label={value ? value.ownerName : placeholder}
           icon="person-outline"

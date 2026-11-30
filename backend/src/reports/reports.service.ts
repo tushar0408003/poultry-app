@@ -15,9 +15,10 @@ import {
   rangeDays,
   weekRange,
 } from '../common/dates';
-import { paiseToRupees } from '../common/money';
+import { gramsToKg, paiseToRupees } from '../common/money';
 import { CustomersRepository } from '../customers/customers.repository';
 import { PaymentsRepository } from '../payments/payments.repository';
+import { PurchasesRepository } from '../purchases/purchases.repository';
 import { SalesRepository } from '../sales/sales.repository';
 import type { CurrentOutstanding, PeriodSummary, Report, SeriesPoint } from './reports.interfaces';
 
@@ -30,6 +31,7 @@ export class ReportsService {
     private readonly sales: SalesRepository,
     private readonly payments: PaymentsRepository,
     private readonly customers: CustomersRepository,
+    private readonly purchases: PurchasesRepository,
     private readonly clock: BusinessClock,
   ) {}
 
@@ -59,9 +61,10 @@ export class ReportsService {
   }
 
   async summary(range: DateRange): Promise<PeriodSummary> {
-    const [sales, collections] = await Promise.all([
+    const [sales, collections, purchases] = await Promise.all([
       this.sales.totalsForRange(range),
       this.payments.totalsForRange(range),
+      this.purchases.totalsForRange(range),
     ]);
     return {
       from: formatDateOnly(range.from),
@@ -78,6 +81,11 @@ export class ReportsService {
         cash: paiseToRupees(collections.cashPaise),
         online: paiseToRupees(collections.onlinePaise),
         total: paiseToRupees(collections.cashPaise + collections.onlinePaise),
+      },
+      purchases: {
+        count: purchases.count,
+        totalWeight: gramsToKg(purchases.weightGrams),
+        totalAmount: paiseToRupees(purchases.totalPaise),
       },
     };
   }
@@ -114,16 +122,14 @@ export class ReportsService {
   }
 
   private async build(kind: PeriodKind, range: DateRange): Promise<Report> {
-    const [current, previous, outstanding, series] = await Promise.all([
+    const [current, previous, series] = await Promise.all([
       this.summary(range),
       this.summary(previousRange(range, kind)),
-      this.currentOutstanding(),
       this.series(range),
     ]);
     return {
       kind,
       ...current,
-      currentOutstanding: outstanding,
       previous,
       comparison: {
         totalWeight: pctChange(current.sales.totalWeight, previous.sales.totalWeight),
@@ -137,10 +143,12 @@ export class ReportsService {
   private async series(range: DateRange): Promise<Report['series']> {
     const granularity = rangeDays(range) <= MAX_DAILY_POINTS ? 'day' : 'month';
     const format = granularity === 'day' ? '%Y-%m-%d' : '%Y-%m';
-    const [salesBuckets, paymentBuckets] = await Promise.all([
+    const [salesBuckets, paymentBuckets, purchaseBuckets] = await Promise.all([
       this.sales.series(range, format),
       this.payments.series(range, format),
+      this.purchases.series(range, format),
     ]);
+    const purchasesBy = new Map(purchaseBuckets.map((b) => [b._id, b.totalPaise]));
     const salesBy = new Map(salesBuckets.map((b) => [b._id, b]));
     const paymentsBy = new Map(paymentBuckets.map((b) => [b._id, b]));
 
@@ -156,6 +164,7 @@ export class ReportsService {
         cash: paiseToRupees(cashPaise),
         online: paiseToRupees(onlinePaise),
         collected: paiseToRupees(cashPaise + onlinePaise),
+        purchases: paiseToRupees(purchasesBy.get(label) ?? 0),
       };
     });
     return { granularity, points };

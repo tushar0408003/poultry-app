@@ -87,6 +87,9 @@ export const paymentsApi = {
   byCustomer: (customerId: string, page = 1) =>
     api.get<Paginated<Payment>>(`/payments/customer/${customerId}`, { params: { page, limit: 20 } }).then((r) => r.data),
   remove: (id: string) => api.delete<{ deleted: true; sale: Sale | null }>(`/payments/${id}`).then((r) => r.data),
+  /** One payment as entered: all its parts added together. */
+  receipt: (id: string) => api.get<Payment>(`/payments/receipt/${id}`).then((r) => r.data),
+  update: (id: string, input: PaymentInput) => api.patch<Payment>(`/payments/${id}`, input).then((r) => r.data),
 };
 
 export const reportsApi = {

@@ -60,7 +60,6 @@ type SaleAmounts = { totalAmount: number; cashReceived: number; onlineReceived: 
 export const salePaidPaise = (s: SaleAmounts) => Math.round(s.cashReceived * 100) + Math.round(s.onlineReceived * 100);
 export const saleDuePaise = (s: SaleAmounts) => Math.max(0, Math.round(s.totalAmount * 100) - salePaidPaise(s));
 
-
 /** "₹500 cash · ₹200 online", or "all cash" / "all online" when one side is zero. */
 export function receivedSplit(cashRupees: number, onlineRupees: number): string {
   if (cashRupees <= 0 && onlineRupees <= 0) return 'nothing yet';

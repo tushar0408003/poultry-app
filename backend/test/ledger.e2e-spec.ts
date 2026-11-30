@@ -186,14 +186,13 @@ describe('Supplier ledger (e2e)', () => {
       const r = (await get('/reports/daily?date=2026-10-01').expect(200)).body;
       expect(r.sales).toMatchObject({ count: 1, totalWeight: 50, totalAmount: 10000 });
       expect(r.collections).toMatchObject({ cash: 2000, online: 3000, total: 5000 });
-      expect(r.currentOutstanding.amount).toBe(3000);
+      expect(r.purchases).toEqual({ count: 0, totalWeight: 0, totalAmount: 0 });
     });
 
     it('daily report on the later payment date counts the collection, not a sale', async () => {
       const r = (await get('/reports/daily?date=2026-10-04').expect(200)).body;
       expect(r.sales).toMatchObject({ count: 0, totalAmount: 0 });
       expect(r.collections).toMatchObject({ cash: 2000, online: 0, total: 2000 });
-      expect(r.currentOutstanding.amount).toBe(3000);
     });
 
     it('weekly / monthly reports with previous-period comparison and series', async () => {
@@ -214,6 +213,20 @@ describe('Supplier ledger (e2e)', () => {
       const r = (await get('/reports/custom?from=2026-10-01&to=2026-10-03').expect(200)).body;
       expect(r.collections.total).toBe(5000);
       await get('/reports/custom?from=2026-10-03&to=2026-10-01').expect(400);
+    });
+
+    it('counts purchases by purchase date, as the cost side of profit', async () => {
+      const supplier = (await post('/suppliers', { ownerName: 'Report Farm', outstanding: 0, rate: 100 }).expect(201)).body.id;
+      const p = (await post('/purchases', { supplierId: supplier, purchaseDate: '2026-10-01', weight: 52.5, rate: 120 }).expect(201)).body.id;
+      const r = (await get('/reports/daily?date=2026-10-01').expect(200)).body;
+      expect(r.purchases).toEqual({ count: 1, totalWeight: 52.5, totalAmount: 6300 });
+      expect((await get('/reports/daily?date=2026-10-02').expect(200)).body.purchases.count).toBe(0);
+      const week = (await get('/reports/weekly?date=2026-10-01').expect(200)).body;
+      const day = (label: string) => week.series.points.find((x: { label: string }) => x.label === label);
+      expect(day('2026-10-01')).toMatchObject({ sales: 10000, purchases: 6300 });
+      expect(day('2026-10-02').purchases).toBe(0);
+      await del(`/purchases/${p}`).expect(200);
+      await del(`/suppliers/${supplier}`).expect(200);
     });
 
     it('dashboard summary for a date', async () => {
@@ -369,6 +382,36 @@ describe('Supplier ledger (e2e)', () => {
       expect((await get(`/customers/${c.id}`)).body.stats.outstandingBalance).toBe(1000);
       expect((await get(`/sales/${sale.id}`)).body.status).toBe('UNPAID');
       await del(`/sales/${sale.id}`).expect(200);
+    });
+
+    it('edits a payment as one: removed and recorded again the same way', async () => {
+      const c = (await post('/customers', { ownerName: 'Edits Payment', outstanding: 500 }).expect(201)).body;
+      const s = (await post('/sales', { customerId: c.id, saleDate: '2026-10-15', weight: 4, totalAmount: 1000, cashReceived: 100 }).expect(201)).body;
+
+      // Lump sum: 700 = 500 old dues + 200 of the sale.
+      const lump = (await post('/payments/allocate', { customerId: c.id, amount: 700, paymentMode: 'CASH', paymentDate: '2026-10-16' }).expect(201)).body;
+      const partId = lump.payments[1].id;
+      expect((await get(`/payments/receipt/${partId}`).expect(200)).body).toMatchObject({ amount: 700 });
+
+      const edited = (await patch(`/payments/${partId}`, { amount: 300, paymentMode: 'ONLINE', paymentDate: '2026-10-17', transactionReference: 'UPI9' }).expect(200)).body;
+      expect(edited).toMatchObject({ amount: 300, paymentMode: 'ONLINE', paymentDate: '2026-10-17', transactionReference: 'UPI9' });
+      // 500 old due + 1000 sale - 100 at sale - 300 = 1100
+      expect((await get(`/customers/${c.id}`)).body.stats.outstandingBalance).toBe(1100);
+      expect((await get(`/sales/${s.id}`)).body.onlineReceived).toBe(0);
+
+      // A payment against the sale stays on that sale.
+      const one = (await post('/payments', { saleId: s.id, amount: 100, paymentMode: 'CASH', paymentDate: '2026-10-18' }).expect(201)).body.payment;
+      // Editing records it again, so it comes back with a new id.
+      const again = (await patch(`/payments/${one.id}`, { amount: 150, paymentMode: 'CASH', paymentDate: '2026-10-18' }).expect(200)).body;
+      expect((await get(`/sales/${s.id}`)).body.cashReceived).toBe(250);
+
+      // Too much, or money received with the sale, is refused and nothing changes.
+      await patch(`/payments/${again.id}`, { amount: 5000, paymentMode: 'CASH', paymentDate: '2026-10-18' }).expect(400);
+      const atSale = (await get(`/sales/${s.id}`)).body.payments.find((p: { source: string }) => p.source === 'SALE_ENTRY');
+      const refused = await patch(`/payments/${atSale.id}`, { amount: 50, paymentMode: 'CASH' }).expect(400);
+      expect(refused.body.message).toMatch(/Edit sale/);
+      expect((await get(`/customers/${c.id}`)).body.stats.outstandingBalance).toBe(950);
+      await del(`/sales/${s.id}`).expect(200);
     });
   });
 

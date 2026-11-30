@@ -4,6 +4,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 export type TabParamList = {
   Dashboard: undefined;
+  Customers: { section?: 'customers' | 'suppliers' } | undefined;
   AddSale: undefined;
   Transactions: undefined;
   Reports: undefined;
@@ -15,7 +16,7 @@ export type RootStackParamList = {
   SaleDetail: { id: string };
   EditSale: { id: string };
   AddPayment: { saleId: string };
-  Customers: { section?: 'customers' | 'suppliers' } | undefined;
+  EditPayment: { id: string };
   CustomerDetail: { id: string };
   CustomerForm: { id?: string };
   CollectPayment: { customerId: string };

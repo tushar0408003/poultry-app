@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { ClientSession, Model, QueryFilter, Types } from 'mongoose';
+import type { DateRange } from '../common/dates';
 import { Purchase } from './purchase.schema';
 import type { PurchaseWithSupplier, SupplierPurchaseStats } from './purchases.interfaces';
 
@@ -58,6 +59,28 @@ export class PurchasesRepository {
   async deleteBySupplier(supplierId: Types.ObjectId, session?: ClientSession): Promise<number> {
     const res = await this.model.deleteMany({ supplierId }, { session }).exec();
     return res.deletedCount;
+  }
+
+  /** Purchases whose purchase date falls in the range: what the stock cost (for profit in reports). */
+  async totalsForRange(range: DateRange): Promise<{ count: number; weightGrams: number; totalPaise: number }> {
+    const [row] = await this.model
+      .aggregate<{ count: number; weightGrams: number; totalPaise: number }>([
+        { $match: { purchaseDate: { $gte: range.from, $lt: range.toExclusive } } },
+        { $group: { _id: null, count: { $sum: 1 }, weightGrams: { $sum: '$weightGrams' }, totalPaise: { $sum: '$totalPaise' } } },
+        { $project: { _id: 0 } },
+      ])
+      .exec();
+    return row ?? { count: 0, weightGrams: 0, totalPaise: 0 };
+  }
+
+  /** Per-day ("%Y-%m-%d") or per-month ("%Y-%m") purchase cost, for profit per bucket. */
+  series(range: DateRange, format: '%Y-%m-%d' | '%Y-%m'): Promise<{ _id: string; totalPaise: number }[]> {
+    return this.model
+      .aggregate<{ _id: string; totalPaise: number }>([
+        { $match: { purchaseDate: { $gte: range.from, $lt: range.toExclusive } } },
+        { $group: { _id: { $dateToString: { date: '$purchaseDate', format, timezone: 'UTC' } }, totalPaise: { $sum: '$totalPaise' } } },
+      ])
+      .exec();
   }
 
   supplierStats(supplierIds: Types.ObjectId[], session?: ClientSession): Promise<SupplierPurchaseStats[]> {

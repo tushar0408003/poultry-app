@@ -59,15 +59,23 @@ export function PaymentRow({
   payment,
   showCustomer,
   onDelete,
+  onPress,
 }: {
   payment: Payment & { covers?: string | null; modeLabel?: string };
   showCustomer?: boolean;
   onDelete?: () => void;
+  /** Opens the payment to edit it. */
+  onPress?: () => void;
 }) {
   const online = payment.paymentMode === 'ONLINE';
   const mode = payment.modeLabel ?? (online ? 'Online' : 'Cash');
   return (
-    <View style={styles.paymentRow}>
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [styles.paymentRow, pressed && { opacity: 0.7 }]}
+    >
       <View style={[styles.modeIcon, { backgroundColor: online ? '#F4F3FF' : colors.receivedBg }]}>
         <Ionicons name={online ? 'phone-portrait-outline' : 'cash-outline'} size={20} color={online ? colors.online : colors.received} />
       </View>
@@ -89,7 +97,8 @@ export function PaymentRow({
           <Ionicons name="trash-outline" size={20} color={colors.textMuted} />
         </Pressable>
       )}
-    </View>
+      {onPress && <Ionicons name="chevron-forward" size={18} color={colors.textMuted} style={{ marginLeft: spacing.sm }} />}
+    </Pressable>
   );
 }
 

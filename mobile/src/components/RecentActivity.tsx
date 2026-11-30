@@ -19,12 +19,17 @@ export function RecentActivity({
   sales,
   payments,
   onOpenSale,
+  onOpenPayment,
   onSeeAllSales,
+  onAddSale,
 }: {
   sales: Sale[];
   payments: Payment[];
   onOpenSale: (id: string) => void;
+  /** Tapped payment: received with a sale opens that sale, others open to edit. */
+  onOpenPayment: (payment: Receipt) => void;
   onSeeAllSales: () => void;
+  onAddSale: () => void;
 }) {
   const [tab, setTab] = useState<Tab>('sales');
   // The server sends extra records so a payment split into parts is not cut off; show 5 payments.
@@ -39,7 +44,7 @@ export function RecentActivity({
 
       {tab === 'sales' ? (
         sales.length === 0 ? (
-          <EmptyState icon="receipt-outline" message="No sales yet. Tap “Add sale” to record your first sale." />
+          <EmptyState icon="receipt-outline" message="No sales recorded yet." action={{ label: 'Add your first sale', onPress: onAddSale }} />
         ) : (
           <>
             {sales.map((s, i) => (
@@ -54,7 +59,7 @@ export function RecentActivity({
       ) : receipts.length === 0 ? (
         <EmptyState icon="wallet-outline" message="No payments received yet." />
       ) : (
-        receipts.map((p, i) => <PaymentItem key={p.id} payment={p} last={i === receipts.length - 1} />)
+        receipts.map((p, i) => <PaymentItem key={p.id} payment={p} last={i === receipts.length - 1} onPress={() => onOpenPayment(p)} />)
       )}
     </View>
   );
@@ -110,10 +115,10 @@ function SaleItem({ sale, last, onPress }: { sale: Sale; last: boolean; onPress:
   );
 }
 
-function PaymentItem({ payment, last }: { payment: Receipt; last: boolean }) {
+function PaymentItem({ payment, last, onPress }: { payment: Receipt; last: boolean; onPress: () => void }) {
   const online = payment.paymentMode === 'ONLINE';
   return (
-    <View style={[styles.item, !last && styles.divider]}>
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.item, !last && styles.divider, pressed && styles.pressed]}>
       <View style={[styles.avatar, { backgroundColor: online ? '#F4F3FF' : colors.receivedBg }]}>
         <Ionicons name={online ? 'phone-portrait-outline' : 'cash-outline'} size={20} color={online ? colors.online : colors.received} />
       </View>
@@ -134,7 +139,7 @@ function PaymentItem({ payment, last }: { payment: Receipt; last: boolean }) {
           </Text>
         ) : null}
       </View>
-    </View>
+    </Pressable>
   );
 }
 

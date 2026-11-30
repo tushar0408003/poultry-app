@@ -303,11 +303,21 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
   );
 }
 
-export function EmptyState({ message, icon = 'document-text-outline' }: { message: string; icon?: keyof typeof Ionicons.glyphMap }) {
+export function EmptyState({
+  message,
+  icon = 'document-text-outline',
+  action,
+}: {
+  message: string;
+  icon?: keyof typeof Ionicons.glyphMap;
+  /** A button for the obvious next step, e.g. "Add your first sale". */
+  action?: { label: string; onPress: () => void };
+}) {
   return (
     <View style={styles.center}>
       <Ionicons name={icon} size={40} color={colors.border} />
       <Text style={[styles.muted, { textAlign: 'center', marginTop: spacing.md }]}>{message}</Text>
+      {action && <Button title={action.label} icon="add" onPress={action.onPress} style={{ marginTop: spacing.lg, alignSelf: 'stretch' }} />}
     </View>
   );
 }

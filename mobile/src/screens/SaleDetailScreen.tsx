@@ -134,7 +134,15 @@ export function SaleDetailScreen({ route, navigation }: RootScreenProps<'SaleDet
         {sale.payments.length === 0 ? (
           <Text style={styles.none}>No payments received yet.</Text>
         ) : (
-          sale.payments.map((p) => <PaymentRow key={p.id} payment={p} onDelete={() => confirmDeletePayment(p)} />)
+          sale.payments.map((p) => (
+            <PaymentRow
+              key={p.id}
+              payment={p}
+              onDelete={() => confirmDeletePayment(p)}
+              // Money received with the sale is part of the sale; other payments open on their own.
+              onPress={() => (p.source === 'SALE_ENTRY' ? navigation.navigate('EditSale', { id }) : navigation.navigate('EditPayment', { id: p.id }))}
+            />
+          ))
         )}
       </Card>
 

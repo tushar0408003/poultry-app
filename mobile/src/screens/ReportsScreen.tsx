@@ -7,11 +7,12 @@ import type { Report, ReportKind } from '../api/types';
 import { BarChart } from '../components/BarChart';
 import { DateField } from '../components/DateField';
 import { Screen } from '../components/Screen';
-import { StatCard, StatGrid } from '../components/StatCard';
-import { Card, ErrorState, Loading, Muted, Segmented, SectionTitle } from '../components/ui';
+import { HeroStat, StatStrip } from '../components/StatCard';
+import { Card, ErrorState, Loading, Muted, Row, Segmented, SectionTitle } from '../components/ui';
 import { colors, font, spacing } from '../theme';
-import { addDaysString, addMonthsString, chartLabel, formatDate, formatMonth, todayString } from '../utils/dates';
-import { formatINR, formatKg } from '../utils/money';
+import { addDaysString, addMonthsString, chartLabel, formatDate, formatDateShort, formatMonth, todayString } from '../utils/dates';
+import { formatINR, formatKg, paiseToINR } from '../utils/money';
+import { ProfitRow, profitRows } from '../utils/profit';
 import { usePullToRefresh } from '../utils/usePullToRefresh';
 
 const KINDS: { value: ReportKind; label: string }[] = [
@@ -84,40 +85,69 @@ function ReportBody({ report: r }: { report: Report }) {
   const showChart = r.kind !== 'day' && r.series.points.length > 1;
   const points = r.series.points.map((p) => ({ ...p, label: chartLabel(p.label, r.series.granularity) }));
 
+  // Money in paise and weight in grams, so the differences round once.
+  const soldPaise = Math.round(r.sales.totalAmount * 100);
+  const boughtPaise = Math.round(r.purchases.totalAmount * 100);
+  const profitPaise = soldPaise - boughtPaise;
+  const shortGrams = Math.round(r.purchases.totalWeight * 1000) - Math.round(r.sales.totalWeight * 1000);
+  const hasPurchases = r.purchases.count > 0;
+
   return (
     <>
       <Text style={styles.period}>{period}</Text>
+      <View style={{ height: spacing.md }} />
 
-      <SectionTitle>Sales (by sale date)</SectionTitle>
-      <StatGrid>
-        <StatCard label="Weight sold" value={formatKg(r.sales.totalWeight)} icon="scale-outline" footnote={change(r.comparison.totalWeight, previousLabel)} />
-        <StatCard label="Sales amount" value={formatINR(r.sales.totalAmount)} tone="sales" icon="trending-up" footnote={change(r.comparison.totalSales, previousLabel)} />
-      </StatGrid>
-      <Muted style={{ marginTop: spacing.sm }}>
-        {r.sales.count} sale{r.sales.count === 1 ? '' : 's'} · of which {formatINR(r.sales.stillUnpaid)} is still unpaid
+      {/* Profit needs a cost; without purchases it would just repeat the sales figure, so show sales instead. */}
+      {hasPurchases ? (
+        <HeroStat label={profitPaise >= 0 ? 'Profit' : 'Loss'} value={paiseToINR(Math.abs(profitPaise))} color={profitPaise >= 0 ? colors.received : colors.due}>
+          <View>
+            <Row label="Sold" value={paiseToINR(soldPaise)} />
+            <Row label="− Bought from suppliers" value={paiseToINR(boughtPaise)} />
+          </View>
+          <Muted>Sales minus purchases in this period, before other expenses.</Muted>
+        </HeroStat>
+      ) : (
+        <HeroStat label="Sold" value={paiseToINR(soldPaise)} color={colors.sales}>
+          <Muted>No purchases recorded in this period, so profit can’t be worked out.</Muted>
+        </HeroStat>
+      )}
+
+      {hasPurchases && r.kind !== 'day' && <ProfitBreakdown report={r} />}
+
+      <SectionTitle>Weight</SectionTitle>
+      <StatStrip
+        items={[
+          ...(hasPurchases
+            ? [{ label: 'Bought', value: formatKg(r.purchases.totalWeight), footnote: `${r.purchases.count} purchase${r.purchases.count === 1 ? '' : 's'}` }]
+            : []),
+          { label: 'Sold', value: formatKg(r.sales.totalWeight), footnote: `${r.sales.count} sale${r.sales.count === 1 ? '' : 's'}` },
+          // Only when less was sold than bought; selling from older stock is not a loss to flag.
+          ...(hasPurchases && shortGrams > 0 ? [{ label: 'Short', value: formatKg(shortGrams / 1000), color: colors.due }] : []),
+        ]}
+      />
+      <Muted style={styles.note}>
+        {hasPurchases && shortGrams > 0 ? 'Short = bought but not sold: weight loss, deaths or stock left over. ' : ''}
+        {formatINR(r.sales.stillUnpaid)} of this period’s sales is still unpaid.
       </Muted>
 
-      <SectionTitle>Collections (by payment date)</SectionTitle>
-      <StatGrid>
-        <StatCard label="Cash" value={formatINR(r.collections.cash)} tone="received" icon="cash-outline" />
-        <StatCard label="Online" value={formatINR(r.collections.online)} tone="received" icon="phone-portrait-outline" />
-        <StatCard label="Total collection" value={formatINR(r.collections.total)} tone="received" icon="wallet-outline" footnote={change(r.comparison.totalCollected, previousLabel)} wide />
-      </StatGrid>
-      <Muted style={{ marginTop: spacing.sm }}>Includes payments received for older sales.</Muted>
-
-      <SectionTitle>Outstanding balance</SectionTitle>
-      <StatCard
-        label="Unpaid across all sales, as of now"
-        value={formatINR(r.currentOutstanding.amount)}
-        tone="due"
-        icon="alert-circle-outline"
-        footnote={`${r.currentOutstanding.customers} customers · ${r.currentOutstanding.sales} sales`}
-        wide
+      <SectionTitle>Money received</SectionTitle>
+      <StatStrip
+        items={[
+          { label: 'Cash', value: formatINR(r.collections.cash), color: colors.received },
+          { label: 'Online', value: formatINR(r.collections.online), color: colors.received },
+          { label: 'Total', value: formatINR(r.collections.total), color: colors.received, footnote: change(r.comparison.totalCollected) },
+        ]}
       />
+      <Muted style={styles.note}>Payments received in this period, including for older sales.</Muted>
+
+      <Muted style={styles.note}>
+        ▲▼ compared with the {previousLabel} ({formatDate(r.previous.from)}
+        {r.previous.from === r.previous.to ? '' : ` – ${formatDate(r.previous.to)}`}).
+      </Muted>
 
       {showChart && (
         <>
-          <SectionTitle>Sales chart</SectionTitle>
+          <SectionTitle>Sales by {r.series.granularity}</SectionTitle>
           <Card>
             <BarChart
               data={points.map((p) => ({ label: p.label, values: { sales: p.sales } }))}
@@ -126,7 +156,7 @@ function ReportBody({ report: r }: { report: Report }) {
             />
           </Card>
 
-          <SectionTitle>Payment collection chart</SectionTitle>
+          <SectionTitle>Money received by {r.series.granularity}</SectionTitle>
           <Card>
             <BarChart
               data={points.map((p) => ({ label: p.label, values: { cash: p.cash, online: p.online } }))}
@@ -139,39 +169,60 @@ function ReportBody({ report: r }: { report: Report }) {
           </Card>
         </>
       )}
-
-      <SectionTitle>Compared with {previousLabel}</SectionTitle>
-      <Card>
-        <Muted>{`${formatDate(r.previous.from)} – ${formatDate(r.previous.to)}`}</Muted>
-        <CompareRow label="Weight sold" now={formatKg(r.sales.totalWeight)} before={formatKg(r.previous.sales.totalWeight)} pct={r.comparison.totalWeight} />
-        <CompareRow label="Sales" now={formatINR(r.sales.totalAmount)} before={formatINR(r.previous.sales.totalAmount)} pct={r.comparison.totalSales} />
-        <CompareRow label="Collection" now={formatINR(r.collections.total)} before={formatINR(r.previous.collections.total)} pct={r.comparison.totalCollected} />
-      </Card>
     </>
   );
 }
 
-function change(pct: number | null, label: string): string {
-  if (pct === null) return `New vs ${label}`;
-  if (pct === 0) return `Same as ${label}`;
-  if (pct === -100) return 'None';
-  return `${pct > 0 ? '▲' : '▼'} ${Math.abs(pct)}% vs ${label}`;
+/** Profit per day (week report), per day or week (month / short custom), or per month (long custom). */
+function ProfitBreakdown({ report: r }: { report: Report }) {
+  const daily = r.series.granularity === 'day';
+  const canWeek = daily && r.kind !== 'week';
+  const [by, setBy] = useState<'day' | 'week'>(canWeek ? 'week' : 'day');
+  const byWeek = canWeek && by === 'week';
+  const rows = profitRows(r.series.points, byWeek);
+
+  const label = (row: ProfitRow) =>
+    !daily ? formatMonth(row.from) : row.from === row.to ? formatDateShort(row.from) : `${formatDateShort(row.from)} – ${formatDateShort(row.to)}`;
+
+  return (
+    <>
+      <SectionTitle>Profit by {daily ? (byWeek ? 'week' : 'day') : 'month'}</SectionTitle>
+      {canWeek && (
+        <Segmented
+          value={by}
+          onChange={setBy}
+          options={[
+            { value: 'day', label: 'Day' },
+            { value: 'week', label: 'Week' },
+          ]}
+        />
+      )}
+      <Card style={[styles.profitCard, canWeek && { marginTop: spacing.md }]}>
+        {rows.map((row, i) => (
+          <View key={row.from} style={[styles.profitRow, i < rows.length - 1 && styles.profitDivider]}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.profitLabel}>{label(row)}</Text>
+              <Text style={styles.profitSub}>
+                Sold {paiseToINR(row.soldPaise)} · Bought {paiseToINR(row.boughtPaise)}
+              </Text>
+            </View>
+            <Text style={[styles.profitValue, { color: row.profitPaise >= 0 ? colors.received : colors.due }]}>
+              {row.profitPaise < 0 ? '−' : ''}
+              {paiseToINR(Math.abs(row.profitPaise))}
+            </Text>
+          </View>
+        ))}
+      </Card>
+      <Muted style={styles.note}>Orange is a loss. A day you buy stock and sell it the next day shows as a loss, then a profit.</Muted>
+    </>
+  );
 }
 
-function CompareRow({ label, now, before, pct }: { label: string; now: string; before: string; pct: number | null }) {
-  const color = pct === null || pct === 0 ? colors.textMuted : pct > 0 ? colors.received : colors.danger;
-  return (
-    <View style={styles.compareRow}>
-      <Text style={styles.compareLabel}>{label}</Text>
-      <View style={{ alignItems: 'flex-end' }}>
-        <Text style={styles.compareNow}>{now}</Text>
-        <Text style={styles.compareBefore}>
-          was {before}{' '}
-          <Text style={{ color, fontWeight: '700' }}>{pct === null ? '' : pct === 0 ? '(same)' : `(${pct > 0 ? '+' : ''}${pct}%)`}</Text>
-        </Text>
-      </View>
-    </View>
-  );
+/** Short change for a strip footnote: "▲ 12%", "Same", "New". */
+function change(pct: number | null): string {
+  if (pct === null) return 'New';
+  if (pct === 0) return 'Same';
+  return `${pct > 0 ? '▲' : '▼'} ${Math.abs(pct)}%`;
 }
 
 function StepButton({ icon, label, onPress, disabled }: { icon: 'chevron-back' | 'chevron-forward'; label: string; onPress: () => void; disabled?: boolean }) {
@@ -187,8 +238,11 @@ const styles = StyleSheet.create({
   stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   stepButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: colors.surface },
   period: { fontSize: font.title, fontWeight: '800', color: colors.text, marginTop: spacing.lg },
-  compareRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
-  compareLabel: { fontSize: font.body, color: colors.textMuted },
-  compareNow: { fontSize: font.body, fontWeight: '700', color: colors.text },
-  compareBefore: { fontSize: font.small, color: colors.textMuted },
+  note: { marginTop: spacing.sm },
+  profitCard: { padding: 0 },
+  profitRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
+  profitDivider: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  profitLabel: { fontSize: font.body, fontWeight: '700', color: colors.text },
+  profitSub: { fontSize: font.small, color: colors.textMuted, marginTop: 2 },
+  profitValue: { fontSize: font.body + 1, fontWeight: '800' },
 });

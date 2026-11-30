@@ -1,8 +1,8 @@
-import { Body, Controller, Delete, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { PaginationQueryDto } from '../common/pagination.dto';
 import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
-import { AllocatePaymentDto, CreatePaymentDto, ListPaymentsQueryDto } from './dto/payment.dto';
+import { AllocatePaymentDto, CreatePaymentDto, ListPaymentsQueryDto, UpdatePaymentDto } from './dto/payment.dto';
 import { PaymentsService } from './payments.service';
 
 @Controller('payments')
@@ -33,9 +33,20 @@ export class PaymentsController {
     return this.service.listByCustomer(customerId, page);
   }
 
+  // Declared before ':saleId' too.
+  @Get('receipt/:id')
+  getReceipt(@Param('id', ParseObjectIdPipe) id: Types.ObjectId) {
+    return this.service.getReceipt(id);
+  }
+
   @Get(':saleId')
   listBySale(@Param('saleId', ParseObjectIdPipe) saleId: Types.ObjectId) {
     return this.service.listBySale(saleId);
+  }
+
+  @Patch(':id')
+  update(@Param('id', ParseObjectIdPipe) id: Types.ObjectId, @Body() dto: UpdatePaymentDto) {
+    return this.service.update(id, dto);
   }
 
   @Delete(':id')

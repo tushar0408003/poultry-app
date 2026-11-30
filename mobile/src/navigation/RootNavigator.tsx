@@ -3,6 +3,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthContext';
 import { Loading } from '../components/ui';
@@ -14,6 +15,7 @@ import { CustomerDetailScreen } from '../screens/CustomerDetailScreen';
 import { CustomerFormScreen } from '../screens/CustomerFormScreen';
 import { CustomersScreen } from '../screens/CustomersScreen';
 import { DashboardScreen } from '../screens/DashboardScreen';
+import { EditPaymentScreen } from '../screens/EditPaymentScreen';
 import { EditSaleScreen } from '../screens/EditSaleScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { ReportsScreen } from '../screens/ReportsScreen';
@@ -32,6 +34,7 @@ const Tab = createBottomTabNavigator<TabParamList>();
 
 const TAB_ICONS: Record<keyof TabParamList, keyof typeof Ionicons.glyphMap> = {
   Dashboard: 'home',
+  Customers: 'people',
   AddSale: 'add-circle',
   Transactions: 'list',
   Reports: 'bar-chart',
@@ -52,17 +55,24 @@ function MainTabs() {
         tabBarStyle: { height: 64 + bottom, paddingTop: 6, paddingBottom: bottom },
         headerTitleStyle: { fontSize: 20, fontWeight: '700' },
         headerShadowVisible: false,
-        tabBarIcon: ({ color, focused }) => (
+        tabBarIcon: ({ color, focused }) =>
+          // The main action gets a filled round button in the middle of the bar.
+          route.name === 'AddSale' ? (
+            <View style={{ width: 52, height: 52, borderRadius: 26, marginTop: -14, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', elevation: 3 }}>
+              <Ionicons name="add" size={32} color={colors.primaryText} />
+            </View>
+          ) : (
           <Ionicons
             name={focused ? TAB_ICONS[route.name] : (`${TAB_ICONS[route.name]}-outline` as keyof typeof Ionicons.glyphMap)}
             size={26}
             color={color}
           />
-        ),
+          ),
       })}
     >
       <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'Khata', tabBarLabel: 'Home', headerTitleAlign: 'left', headerTitleStyle: { fontSize: 24, fontWeight: '800' } }} />
-      <Tab.Screen name="AddSale" component={AddSaleScreen} options={{ title: 'Add Sale' }} />
+      <Tab.Screen name="Customers" component={CustomersScreen} />
+      <Tab.Screen name="AddSale" component={AddSaleScreen} options={{ title: 'Add Sale', tabBarLabel: () => null, tabBarAccessibilityLabel: 'Add sale' }} />
       <Tab.Screen name="Transactions" component={TransactionsScreen} options={{ title: 'Sales' }} />
       <Tab.Screen name="Reports" component={ReportsScreen} />
     </Tab.Navigator>
@@ -86,7 +96,7 @@ export function RootNavigator() {
             <Stack.Screen name="SaleDetail" component={SaleDetailScreen} options={{ title: 'Sale details' }} />
             <Stack.Screen name="EditSale" component={EditSaleScreen} options={{ title: 'Edit sale' }} />
             <Stack.Screen name="AddPayment" component={AddPaymentScreen} options={{ title: 'Add payment' }} />
-            <Stack.Screen name="Customers" component={CustomersScreen} />
+            <Stack.Screen name="EditPayment" component={EditPaymentScreen} options={{ title: 'Edit payment' }} />
             <Stack.Screen name="CustomerDetail" component={CustomerDetailScreen} options={{ title: 'Customer' }} />
             <Stack.Screen name="CustomerForm" component={CustomerFormScreen} options={{ title: 'Customer' }} />
             <Stack.Screen name="CollectPayment" component={CollectPaymentScreen} options={{ title: 'Receive payment' }} />
