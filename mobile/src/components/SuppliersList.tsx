@@ -5,7 +5,7 @@ import { useSuppliers } from '../api/hooks';
 import { colors, font, spacing } from '../theme';
 import { formatINR, formatKg } from '../utils/money';
 import { useDebounced } from '../utils/useDebounced';
-import { EmptyState, ErrorState, Input, Loading } from './ui';
+import { Avatar, EmptyState, ErrorState, Input, Loading } from './ui';
 import { usePullToRefresh } from '../utils/usePullToRefresh';
 
 /** Searchable supplier list: rate, weight and balance owed. Used as the Suppliers section of the Customers screen. */
@@ -47,6 +47,7 @@ export function SuppliersList({ onOpen }: { onOpen: (id: string) => void }) {
       }
       renderItem={({ item }) => (
         <Pressable style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]} onPress={() => onOpen(item.id)}>
+          <Avatar name={item.ownerName} />
           <View style={{ flex: 1 }}>
             <Text style={styles.name}>{item.ownerName}</Text>
             <Text style={styles.sub}>
@@ -69,7 +70,7 @@ export function SuppliersList({ onOpen }: { onOpen: (id: string) => void }) {
 const styles = StyleSheet.create({
   header: { padding: spacing.lg, gap: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },
   summary: { color: colors.textMuted, fontSize: font.small },
-  row: { flexDirection: 'row', alignItems: 'center', padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.border },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.border },
   name: { fontSize: font.body + 1, fontWeight: '700', color: colors.text },
   sub: { fontSize: font.small, color: colors.textMuted, marginTop: 2 },
   due: { fontSize: font.body + 1, fontWeight: '700', color: colors.due },

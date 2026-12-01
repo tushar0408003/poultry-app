@@ -51,12 +51,6 @@ export function formatMonth(s: string): string {
   return `${MONTHS[m - 1]} ${y}`;
 }
 
-/** Short chart label: "3" for a day, "Nov" for a month bucket. */
-export function chartLabel(label: string, granularity: 'day' | 'month'): string {
-  if (granularity === 'month') return MONTHS[Number(label.slice(5, 7)) - 1];
-  return String(Number(label.slice(8, 10)));
-}
-
 export function friendlyDate(s: string): string {
   const today = todayString();
   if (s === today) return 'Today';

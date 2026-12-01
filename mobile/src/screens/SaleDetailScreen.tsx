@@ -13,6 +13,7 @@ import { colors, font, radius, spacing } from '../theme';
 import { formatDate, formatDateShort } from '../utils/dates';
 import { formatINR, formatKg, paiseToINR, saleDuePaise, salePaidPaise } from '../utils/money';
 import { usePullToRefresh } from '../utils/usePullToRefresh';
+import { useToast } from '../components/Toast';
 
 export function SaleDetailScreen({ route, navigation }: RootScreenProps<'SaleDetail'>) {
   const { id } = route.params;
@@ -20,6 +21,7 @@ export function SaleDetailScreen({ route, navigation }: RootScreenProps<'SaleDet
   const pull = usePullToRefresh(refetch);
   const deleteSale = useDeleteSale();
   const deletePayment = useDeletePayment();
+  const toast = useToast();
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -52,6 +54,7 @@ export function SaleDetailScreen({ route, navigation }: RootScreenProps<'SaleDet
           onPress: async () => {
             try {
               await deleteSale.mutateAsync(id);
+              toast({ message: 'Sale deleted' });
               navigation.goBack();
             } catch (e) {
               Alert.alert('Could not delete', errorMessage(e));
@@ -72,7 +75,11 @@ export function SaleDetailScreen({ route, navigation }: RootScreenProps<'SaleDet
         {
           text: 'Delete',
           style: 'destructive',
-          onPress: () => deletePayment.mutateAsync(p.id).catch((e) => Alert.alert('Could not delete', errorMessage(e))),
+          onPress: () =>
+            deletePayment
+              .mutateAsync(p.id)
+              .then(() => toast({ message: 'Payment deleted' }))
+              .catch((e) => Alert.alert('Could not delete', errorMessage(e))),
         },
       ],
     );

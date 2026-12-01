@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useLayoutEffect } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { z } from 'zod';
 import { errorMessage } from '../api/client';
-import { useCreateSupplier, useSupplier, useUpdateSupplier } from '../api/hooks';
+import { useCreateSupplier, useDeleteSupplier, useSupplier, useUpdateSupplier } from '../api/hooks';
 import { Screen } from '../components/Screen';
+import { useToast } from '../components/Toast';
 import { Banner, Button, Card, Field, Input, Loading, Row } from '../components/ui';
 import type { RootScreenProps } from '../navigation/types';
 import { colors, font, spacing } from '../theme';
@@ -38,6 +39,8 @@ export function SupplierFormScreen({ route, navigation }: RootScreenProps<'Suppl
   const existing = useSupplier(id ?? '');
   const create = useCreateSupplier();
   const update = useUpdateSupplier(id ?? '');
+  const deleteSupplier = useDeleteSupplier();
+  const toast = useToast();
 
   const {
     control,
@@ -83,6 +86,39 @@ export function SupplierFormScreen({ route, navigation }: RootScreenProps<'Suppl
     }
   });
 
+  const confirmDelete = () => {
+    const sup = existing.data;
+    if (!id || !sup) return;
+    const s = sup.stats;
+    const history = [
+      s.purchasesCount && `${s.purchasesCount} purchase${s.purchasesCount === 1 ? '' : 's'}`,
+      s.paymentsCount && `${s.paymentsCount} payment${s.paymentsCount === 1 ? '' : 's'}`,
+    ].filter(Boolean);
+    Alert.alert(
+      'Delete supplier?',
+      history.length
+        ? `${sup.ownerName} and all their history (${history.join(' and ')}) will be deleted. This cannot be undone.`
+        : `${sup.ownerName} will be removed. This cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteSupplier.mutateAsync(id);
+              toast({ message: `${sup.ownerName} deleted` });
+              // Their profile is gone too, so go back past it.
+              navigation.popToTop();
+            } catch (e) {
+              Alert.alert('Could not delete', errorMessage(e));
+            }
+          },
+        },
+      ],
+    );
+  };
+
   const text = (name: keyof SupplierFormValues, label: string, props: Partial<React.ComponentProps<typeof Input>> = {}) => (
     <Field label={label} error={errors[name]?.message}>
       <Controller
@@ -118,6 +154,24 @@ export function SupplierFormScreen({ route, navigation }: RootScreenProps<'Suppl
         </Card>
       )}
       <Button title={id ? 'Save changes' : 'Add supplier'} icon="checkmark" onPress={submit} loading={isSubmitting} />
+
+      {/* Destructive, so it lives here behind "Edit" and not on the profile. */}
+      {id && existing.data && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={confirmDelete}
+          disabled={deleteSupplier.isPending}
+          hitSlop={8}
+          style={({ pressed }) => [styles.delete, (pressed || deleteSupplier.isPending) && { opacity: 0.6 }]}
+        >
+          <Text style={styles.deleteText}>{deleteSupplier.isPending ? 'Deleting…' : 'Delete supplier'}</Text>
+        </Pressable>
+      )}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  delete: { alignSelf: 'center', marginTop: spacing.xxl, paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
+  deleteText: { fontSize: font.label, fontWeight: '700', color: colors.danger },
+});

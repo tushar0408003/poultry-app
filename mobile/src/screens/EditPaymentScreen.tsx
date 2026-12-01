@@ -9,6 +9,7 @@ import type { RootScreenProps } from '../navigation/types';
 import { colors, font, spacing } from '../theme';
 import { formatDate } from '../utils/dates';
 import { formatINR } from '../utils/money';
+import { useToast } from '../components/Toast';
 
 /** Change or delete one payment the user entered (all its parts at once). */
 export function EditPaymentScreen({ route, navigation }: RootScreenProps<'EditPayment'>) {
@@ -17,6 +18,7 @@ export function EditPaymentScreen({ route, navigation }: RootScreenProps<'EditPa
   const customer = useCustomer(payment?.customerId ?? '');
   const update = useUpdatePayment(id);
   const remove = useDeletePayment();
+  const toast = useToast();
   const [submitError, setSubmitError] = useState<string>();
 
   if (isLoading || customer.isLoading) return <Loading />;
@@ -38,7 +40,10 @@ export function EditPaymentScreen({ route, navigation }: RootScreenProps<'EditPa
           onPress: () =>
             remove
               .mutateAsync(id)
-              .then(() => navigation.goBack())
+              .then(() => {
+                toast({ message: 'Payment deleted' });
+                navigation.goBack();
+              })
               .catch((e) => Alert.alert('Could not delete', errorMessage(e))),
         },
       ],

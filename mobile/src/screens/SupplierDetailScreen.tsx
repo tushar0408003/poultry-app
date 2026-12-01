@@ -1,11 +1,12 @@
 import { useLayoutEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../api/client';
-import { useDeleteSupplier, useDeleteSupplierPayment, useSupplier, useSupplierPayments, useSupplierPurchases } from '../api/hooks';
+import { useDeleteSupplierPayment, useSupplier, useSupplierPayments, useSupplierPurchases } from '../api/hooks';
 import type { Purchase, SupplierPayment } from '../api/types';
 import { Screen } from '../components/Screen';
-import { StatCard, StatGrid } from '../components/StatCard';
-import { Button, Card, EmptyState, ErrorState, IconButton, Loading, Segmented, SectionTitle } from '../components/ui';
+import { useToast } from '../components/Toast';
+import { HeroStat, StatStrip } from '../components/StatCard';
+import { Avatar, Button, Card, EmptyState, ErrorState, IconButton, Loading, Row, Segmented, SectionTitle } from '../components/ui';
 import type { RootScreenProps } from '../navigation/types';
 import { colors, font, spacing } from '../theme';
 import { formatDate } from '../utils/dates';
@@ -18,15 +19,32 @@ export function SupplierDetailScreen({ route, navigation }: RootScreenProps<'Sup
   const { data: supplier, isLoading, error, refetch } = useSupplier(id);
   const purchases = useSupplierPurchases(id);
   const payments = useSupplierPayments(id);
-  const deleteSupplier = useDeleteSupplier();
   const deletePayment = useDeleteSupplierPayment(id);
+  const toast = useToast();
   const [tab, setTab] = useState<'purchases' | 'payments'>('purchases');
   const pull = usePullToRefresh(() => Promise.all([refetch(), purchases.refetch(), payments.refetch()]));
 
   useLayoutEffect(() => {
     navigation.setOptions({
       title: supplier?.ownerName ?? 'Supplier',
-      headerRight: () => <IconButton icon="create-outline" label="Edit supplier" onPress={() => navigation.navigate('SupplierForm', { id })} />,
+      headerTitle: supplier
+        ? () => (
+            <View style={styles.headerTitle}>
+              <Avatar name={supplier.ownerName} size={36} />
+              <Text style={styles.headerName} numberOfLines={1}>
+                {supplier.ownerName}
+              </Text>
+            </View>
+          )
+        : undefined,
+      headerRight: () => (
+        <View style={styles.headerActions}>
+          {supplier?.phone ? (
+            <IconButton icon="call-outline" label={`Call ${supplier.ownerName}`} onPress={() => Linking.openURL(`tel:${supplier.phone}`)} />
+          ) : null}
+          <IconButton icon="create-outline" label="Edit supplier" onPress={() => navigation.navigate('SupplierForm', { id })} />
+        </View>
+      ),
     });
   }, [navigation, supplier, id]);
 
@@ -37,33 +55,6 @@ export function SupplierDetailScreen({ route, navigation }: RootScreenProps<'Sup
   const purchaseItems = purchases.data?.pages.flatMap((p) => p.items) ?? [];
   const advance = s.balance < 0;
 
-  const history = [
-    s.purchasesCount && `${s.purchasesCount} purchase${s.purchasesCount === 1 ? '' : 's'}`,
-    s.paymentsCount && `${s.paymentsCount} payment${s.paymentsCount === 1 ? '' : 's'}`,
-  ].filter(Boolean);
-  const confirmDelete = () =>
-    Alert.alert(
-      'Delete supplier?',
-      history.length
-        ? `${supplier.ownerName} and all their history (${history.join(' and ')}) will be deleted. This cannot be undone.`
-        : `${supplier.ownerName} will be removed. This cannot be undone.`,
-      [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteSupplier.mutateAsync(id);
-            navigation.goBack();
-          } catch (e) {
-            Alert.alert('Could not delete', errorMessage(e));
-          }
-        },
-      },
-      ],
-    );
-
   const confirmDeletePayment = (p: SupplierPayment) =>
     Alert.alert('Delete payment?', `${formatINR(p.amount)} paid on ${formatDate(p.paymentDate)} will be removed and added back to the balance.`, [
       { text: 'Cancel', style: 'cancel' },
@@ -73,6 +64,7 @@ export function SupplierDetailScreen({ route, navigation }: RootScreenProps<'Sup
         onPress: async () => {
           try {
             await deletePayment.mutateAsync(p.id);
+            toast({ message: 'Payment deleted' });
           } catch (e) {
             Alert.alert('Could not delete', errorMessage(e));
           }
@@ -84,64 +76,40 @@ export function SupplierDetailScreen({ route, navigation }: RootScreenProps<'Sup
     <Screen
       {...pull}
     >
-      {(supplier.phone || supplier.address) && (
-        <View style={styles.contact}>
-          {supplier.phone ? (
-            <Text style={styles.phone} onPress={() => Linking.openURL(`tel:${supplier.phone}`)}>
-              {supplier.phone}
-            </Text>
-          ) : null}
-          {supplier.address ? <Text style={styles.muted}>{supplier.address}</Text> : null}
+      {supplier.address ? <Text style={styles.address}>{supplier.address}</Text> : null}
+
+      <HeroStat
+        label={s.balance > 0 ? 'You owe' : advance ? 'Advance paid' : 'Balance'}
+        value={s.balance === 0 ? 'No dues' : formatINR(Math.abs(s.balance))}
+        color={s.balance > 0 ? colors.due : colors.received}
+      >
+        <View>
+          {supplier.outstanding > 0 && <Row label="Old dues" value={formatINR(supplier.outstanding)} />}
+          <Row label="+ Purchases" value={formatINR(s.purchases)} />
+          <Row label="− Paid" value={formatINR(s.paid)} color={colors.received} />
         </View>
-      )}
-
-      <StatGrid>
-        <StatCard
-          label={advance ? 'Advance paid' : 'Balance to pay'}
-          value={formatINR(Math.abs(s.balance))}
-          tone={s.balance > 0 ? 'due' : 'received'}
-          wide
-        />
-        <StatCard label="Rate" value={`${formatINR(supplier.rate)}/kg`} />
-        <StatCard label="Weight" value={formatKg(supplier.weight)} />
-        <StatCard
-          label="Purchases"
-          value={formatINR(s.purchases)}
-          tone="sales"
-          footnote={`${s.purchasesCount} purchase${s.purchasesCount === 1 ? '' : 's'} · ${formatKg(s.weight)}`}
-        />
-        <StatCard
-          label="Paid"
-          value={formatINR(s.paid)}
-          tone="received"
-          footnote={supplier.outstanding > 0 ? `Old dues ${formatINR(supplier.outstanding)}` : undefined}
-        />
-      </StatGrid>
-
-      <View style={styles.actions}>
-        <Button
-          title="Add purchase"
-          icon="add-circle-outline"
-          onPress={() => navigation.navigate('PurchaseForm', { supplierId: id })}
-          style={styles.action}
-        />
-        {s.balance > 0 && (
+        <View style={styles.actions}>
+          {s.balance > 0 && (
+            <Button title="Pay" variant="success" icon="cash-outline" onPress={() => navigation.navigate('PaySupplier', { supplierId: id })} style={styles.action} />
+          )}
           <Button
-            title="Pay supplier"
-            variant="success"
-            icon="cash-outline"
-            onPress={() => navigation.navigate('PaySupplier', { supplierId: id })}
+            title="Balance sheet"
+            variant="secondary"
+            icon="document-text-outline"
+            onPress={() => navigation.navigate('SupplierLedger', { supplierId: id })}
             style={styles.action}
           />
-        )}
-      </View>
-      <Button
-        title="Balance sheet"
-        variant="secondary"
-        icon="document-text-outline"
-        onPress={() => navigation.navigate('SupplierLedger', { supplierId: id })}
-        style={{ marginTop: spacing.md }}
+        </View>
+      </HeroStat>
+
+      <View style={{ height: spacing.md }} />
+      <StatStrip
+        items={[
+          { label: 'Rate', value: `${formatINR(supplier.rate)}/kg` },
+          { label: 'Bought', value: formatKg(s.weight), footnote: `${s.purchasesCount} purchase${s.purchasesCount === 1 ? '' : 's'}` },
+        ]}
       />
+      <Button title="Add purchase" icon="add-circle-outline" onPress={() => navigation.navigate('PurchaseForm', { supplierId: id })} style={{ marginTop: spacing.md }} />
 
       <SectionTitle>History</SectionTitle>
       <Segmented
@@ -185,14 +153,6 @@ export function SupplierDetailScreen({ route, navigation }: RootScreenProps<'Sup
         />
       )}
 
-      <Button
-        title="Delete supplier"
-        variant="danger"
-        icon="trash-outline"
-        onPress={confirmDelete}
-        loading={deleteSupplier.isPending}
-        style={{ marginTop: spacing.xl }}
-      />
     </Screen>
   );
 }
@@ -235,10 +195,12 @@ function PaymentRow({ payment: p, onPress }: { payment: SupplierPayment; onPress
 }
 
 const styles = StyleSheet.create({
-  contact: { marginBottom: spacing.lg },
-  phone: { fontSize: font.body + 1, fontWeight: '600', color: colors.primary, marginTop: 2 },
+  headerTitle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, maxWidth: 220 },
+  headerName: { fontSize: font.title, fontWeight: '700', color: colors.text, flexShrink: 1 },
+  headerActions: { flexDirection: 'row', alignItems: 'center' },
+  address: { fontSize: font.label, color: colors.textMuted, marginBottom: spacing.md },
   muted: { fontSize: font.small, color: colors.textMuted, marginTop: 2 },
-  actions: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.lg },
+  actions: { flexDirection: 'row', gap: spacing.md },
   action: { flex: 1 },
   list: { padding: 0, overflow: 'hidden', marginTop: spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.border },

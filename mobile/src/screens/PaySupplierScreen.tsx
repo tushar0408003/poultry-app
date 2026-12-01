@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { errorMessage } from '../api/client';
+import { suppliersApi } from '../api/endpoints';
 import { useAddSupplierPayment, useSupplier } from '../api/hooks';
+import { useToast } from '../components/Toast';
 import { Screen } from '../components/Screen';
 import { ErrorState, Loading } from '../components/ui';
 import { PaymentForm } from '../forms/PaymentForm';
@@ -15,6 +17,7 @@ export function PaySupplierScreen({ route, navigation }: RootScreenProps<'PaySup
   const { data: supplier, isLoading, error, refetch } = useSupplier(supplierId);
   const pay = useAddSupplierPayment(supplierId);
   const [submitError, setSubmitError] = useState<string>();
+  const toast = useToast();
 
   if (isLoading) return <Loading />;
   if (error || !supplier) return <ErrorState message={errorMessage(error)} onRetry={refetch} />;
@@ -33,7 +36,7 @@ export function PaySupplierScreen({ route, navigation }: RootScreenProps<'PaySup
           setSubmitError(undefined);
           try {
             const p = await pay.mutateAsync(input);
-            Alert.alert('Payment saved', `${formatINR(p.amount)} paid to ${supplier.ownerName}.`);
+            toast({ message: `${formatINR(p.amount)} paid to ${supplier.ownerName}.`, undo: () => suppliersApi.removePayment(supplierId, p.id) });
             navigation.goBack();
           } catch (e) {
             setSubmitError(errorMessage(e));

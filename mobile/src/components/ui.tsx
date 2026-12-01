@@ -246,25 +246,23 @@ export function Chip({
   onClear?: () => void;
 }) {
   const fg = active ? colors.primaryDark : colors.textSecondary;
+  const clearable = active && !!onClear;
+  // Two sibling buttons in one pill: a button inside a button can't be reached by TalkBack.
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={[styles.chip, active && styles.chipActive]}
-      accessibilityState={{ selected: active }}
-    >
-      {icon && <Ionicons name={icon} size={16} color={active ? colors.primary : colors.textMuted} />}
-      <Text style={[styles.chipText, { color: fg }]} numberOfLines={1}>
-        {label}
-      </Text>
-      {active && onClear ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Clear ${label}`} hitSlop={10} onPress={onClear}>
+    <View style={[styles.chip, active && styles.chipActive]}>
+      <Pressable accessibilityRole="button" onPress={onPress} accessibilityState={{ selected: active }} style={styles.chipMain}>
+        {icon && <Ionicons name={icon} size={16} color={active ? colors.primary : colors.textMuted} />}
+        <Text style={[styles.chipText, { color: fg }]} numberOfLines={1}>
+          {label}
+        </Text>
+        {!clearable && dropdown ? <Ionicons name="chevron-down" size={16} color={colors.textMuted} /> : null}
+      </Pressable>
+      {clearable && (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Clear ${label}`} hitSlop={8} onPress={onClear} style={styles.chipClear}>
           <Ionicons name="close" size={16} color={fg} />
         </Pressable>
-      ) : dropdown ? (
-        <Ionicons name="chevron-down" size={16} color={colors.textMuted} />
-      ) : null}
-    </Pressable>
+      )}
+    </View>
   );
 }
 
@@ -378,10 +376,8 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
     minHeight: 40,
     maxWidth: 220,
-    paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.inputBorder,
@@ -389,6 +385,8 @@ const styles = StyleSheet.create({
     marginRight: spacing.sm,
   },
   chipActive: { backgroundColor: colors.salesBg, borderColor: colors.primary, borderWidth: 1.5 },
+  chipMain: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: spacing.md, flexShrink: 1 },
+  chipClear: { minHeight: 40, justifyContent: 'center', paddingLeft: 2, paddingRight: spacing.md, marginLeft: -spacing.sm },
   chipText: { fontSize: font.small + 1, fontWeight: '600', flexShrink: 1 },
   row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.sm },
   rowLabel: { fontSize: font.body, color: colors.textMuted },

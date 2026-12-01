@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { errorMessage } from '../api/client';
+import { paymentsApi } from '../api/endpoints';
 import { useAllocatePayment, useCustomer } from '../api/hooks';
+import { useToast } from '../components/Toast';
 import { Screen } from '../components/Screen';
 import { ErrorState, Loading } from '../components/ui';
 import { PaymentForm } from '../forms/PaymentForm';
@@ -18,6 +20,7 @@ export function CollectPaymentScreen({ route, navigation }: RootScreenProps<'Col
   const { data: customer, isLoading, error, refetch } = useCustomer(customerId);
   const allocate = useAllocatePayment(customerId);
   const [submitError, setSubmitError] = useState<string>();
+  const toast = useToast();
 
   if (isLoading) return <Loading />;
   if (error || !customer) return <ErrorState message={errorMessage(error)} onRetry={refetch} />;
@@ -36,7 +39,12 @@ export function CollectPaymentScreen({ route, navigation }: RootScreenProps<'Col
             const res = await allocate.mutateAsync(input);
             const n = res.payments.filter((p) => p.saleId).length;
             const old = res.payments.length > n ? ' and the outstanding' : '';
-            Alert.alert('Payment saved', `${formatINR(res.totalAllocated)} applied to ${n} sale${n === 1 ? '' : 's'}${old}.`);
+            const first = res.payments[0];
+            toast({
+              message: `${formatINR(res.totalAllocated)} received from ${customer.ownerName}, applied to ${n} sale${n === 1 ? '' : 's'}${old}.`,
+              // Deleting one part of a split payment removes every part, so one call undoes it all.
+              undo: first ? () => paymentsApi.remove(first.id) : undefined,
+            });
             navigation.goBack();
           } catch (e) {
             setSubmitError(errorMessage(e));

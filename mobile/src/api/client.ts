@@ -40,7 +40,7 @@ export function errorMessage(error: unknown): string {
     if (!error.response) {
       return error.code === 'ECONNABORTED'
         ? 'The server is taking too long (it may be waking up). Please try again.'
-        : `Cannot reach the server (${API_URL}). Check your internet connection.`;
+        : 'No internet connection. Check your network and try again.';
     }
     const message = (error.response.data as { message?: string | string[] } | undefined)?.message;
     if (Array.isArray(message)) return message.join('\n');

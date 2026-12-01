@@ -4,13 +4,12 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../api/client';
 import { useReport } from '../api/hooks';
 import type { Report, ReportKind } from '../api/types';
-import { BarChart } from '../components/BarChart';
 import { DateField } from '../components/DateField';
 import { Screen } from '../components/Screen';
 import { HeroStat, StatStrip } from '../components/StatCard';
 import { Card, ErrorState, Loading, Muted, Row, Segmented, SectionTitle } from '../components/ui';
 import { colors, font, spacing } from '../theme';
-import { addDaysString, addMonthsString, chartLabel, formatDate, formatDateShort, formatMonth, todayString } from '../utils/dates';
+import { addDaysString, addMonthsString, formatDate, formatDateShort, formatMonth, todayString } from '../utils/dates';
 import { formatINR, formatKg, paiseToINR } from '../utils/money';
 import { ProfitRow, profitRows } from '../utils/profit';
 import { usePullToRefresh } from '../utils/usePullToRefresh';
@@ -82,8 +81,6 @@ function ReportBody({ report: r }: { report: Report }) {
   const period =
     r.kind === 'day' ? formatDate(r.from) : r.kind === 'month' ? formatMonth(r.from) : `${formatDate(r.from)} – ${formatDate(r.to)}`;
   const previousLabel = r.kind === 'day' ? 'previous day' : r.kind === 'week' ? 'previous week' : r.kind === 'month' ? 'previous month' : 'previous period';
-  const showChart = r.kind !== 'day' && r.series.points.length > 1;
-  const points = r.series.points.map((p) => ({ ...p, label: chartLabel(p.label, r.series.granularity) }));
 
   // Money in paise and weight in grams, so the differences round once.
   const soldPaise = Math.round(r.sales.totalAmount * 100);
@@ -145,30 +142,6 @@ function ReportBody({ report: r }: { report: Report }) {
         {r.previous.from === r.previous.to ? '' : ` – ${formatDate(r.previous.to)}`}).
       </Muted>
 
-      {showChart && (
-        <>
-          <SectionTitle>Sales by {r.series.granularity}</SectionTitle>
-          <Card>
-            <BarChart
-              data={points.map((p) => ({ label: p.label, values: { sales: p.sales } }))}
-              series={[{ key: 'sales', label: 'Sales', color: colors.sales }]}
-              formatValue={(n) => formatINR(n)}
-            />
-          </Card>
-
-          <SectionTitle>Money received by {r.series.granularity}</SectionTitle>
-          <Card>
-            <BarChart
-              data={points.map((p) => ({ label: p.label, values: { cash: p.cash, online: p.online } }))}
-              series={[
-                { key: 'cash', label: 'Cash', color: colors.received },
-                { key: 'online', label: 'Online', color: colors.online },
-              ]}
-              formatValue={(n) => formatINR(n)}
-            />
-          </Card>
-        </>
-      )}
     </>
   );
 }

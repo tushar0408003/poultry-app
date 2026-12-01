@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { errorMessage } from '../api/client';
+import { salesApi } from '../api/endpoints';
 import { useCreateSale } from '../api/hooks';
+import { useToast } from '../components/Toast';
 import { Banner } from '../components/ui';
 import { SaleForm } from '../forms/SaleForm';
 import { SaleFormValues, toSaleInput } from '../forms/saleSchema';
@@ -21,27 +23,30 @@ const empty = (): SaleFormValues => ({
 
 export function AddSaleScreen() {
   const createSale = useCreateSale();
-  const [banner, setBanner] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
 
   const onSubmit = async (values: SaleFormValues): Promise<boolean> => {
-    setBanner(null);
+    setError(null);
     try {
       const sale = await createSale.mutateAsync(toSaleInput(values));
-      setBanner({
-        tone: 'success',
-        message: `Saved: ${formatINR(sale.totalAmount)} to ${sale.customer?.ownerName ?? 'customer'}` +
+      toast({
+        message:
+          `Saved: ${formatINR(sale.totalAmount)} to ${sale.customer?.ownerName ?? 'customer'}` +
           (saleDuePaise(sale) > 0 ? ` · Due ${paiseToINR(saleDuePaise(sale))}` : ' · Fully paid'),
+        undo: () => salesApi.remove(sale.id),
       });
       return true;
     } catch (e) {
-      setBanner({ tone: 'error', message: errorMessage(e) });
+      // The form keeps what was typed, so the user only has to tap Save again.
+      setError(errorMessage(e));
       return false;
     }
   };
 
   return (
     <SaleForm
-        header={banner && <Banner tone={banner.tone} message={banner.message} />}
+        header={error && <Banner tone="error" message={error} />}
         defaultValues={empty()}
         onSubmit={onSubmit}
         submitLabel="Save sale"

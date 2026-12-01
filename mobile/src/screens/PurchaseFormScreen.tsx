@@ -12,6 +12,7 @@ import type { RootScreenProps } from '../navigation/types';
 import { colors, spacing } from '../theme';
 import { todayString } from '../utils/dates';
 import { paiseToINR, toGrams, toInputString, toPaise } from '../utils/money';
+import { useToast } from '../components/Toast';
 
 const optionalAmount = z
   .string()
@@ -59,6 +60,7 @@ export function PurchaseFormScreen({ route, navigation }: RootScreenProps<'Purch
   const create = useCreatePurchase();
   const update = useUpdatePurchase(id ?? '');
   const remove = useDeletePurchase();
+  const toast = useToast();
   const rateFilled = useRef(false);
 
   const {
@@ -137,6 +139,7 @@ export function PurchaseFormScreen({ route, navigation }: RootScreenProps<'Purch
         onPress: async () => {
           try {
             await remove.mutateAsync(id!);
+            toast({ message: 'Purchase deleted' });
             navigation.goBack();
           } catch (e) {
             Alert.alert('Could not delete', errorMessage(e));

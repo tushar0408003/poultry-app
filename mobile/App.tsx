@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppLock } from './src/auth/AppLock';
 import { AuthProvider } from './src/auth/AuthContext';
+import { ToastProvider } from './src/components/Toast';
 import { RootNavigator } from './src/navigation/RootNavigator';
 
 const queryClient = new QueryClient({
@@ -27,7 +28,9 @@ export default function App() {
         <AuthProvider>
           <StatusBar style="dark" />
           <AppLock>
-            <RootNavigator />
+            <ToastProvider>
+              <RootNavigator />
+            </ToastProvider>
           </AppLock>
         </AuthProvider>
       </QueryClientProvider>

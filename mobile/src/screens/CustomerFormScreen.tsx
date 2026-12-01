@@ -9,6 +9,7 @@ import { Screen } from '../components/Screen';
 import { Banner, Button, Field, Input, Loading } from '../components/ui';
 import type { RootScreenProps } from '../navigation/types';
 import { colors, font, spacing } from '../theme';
+import { useToast } from '../components/Toast';
 
 const schema = z.object({
   ownerName: z.string().trim().min(1, 'Customer name is required').max(120),
@@ -30,6 +31,7 @@ export function CustomerFormScreen({ route, navigation }: RootScreenProps<'Custo
   const create = useCreateCustomer();
   const update = useUpdateCustomer(id ?? '');
   const deleteCustomer = useDeleteCustomer();
+  const toast = useToast();
 
   const {
     control,
@@ -86,6 +88,7 @@ export function CustomerFormScreen({ route, navigation }: RootScreenProps<'Custo
           onPress: async () => {
             try {
               await deleteCustomer.mutateAsync(id);
+              toast({ message: `${c.ownerName} deleted` });
               // Their profile is gone too, so go back past it.
               navigation.popToTop();
             } catch (e) {
