@@ -13,7 +13,7 @@
     },
     "production": {
       "android": { "buildType": "app-bundle" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://api.example.com" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://poultry-app-rbom.onrender.com" }
     }
   },
   "submit": { "production": {} }
