@@ -1,0 +1,29 @@
+# EAS upload filter. Replaces all .gitignore files for EAS (eas-cli on Windows skips nested .gitignores).
+# Paths are relative to the repo root; only mobile/ is needed to build the app.
+
+node_modules/
+.git/
+.claude/
+.github/
+backend/
+docs/
+tushar/
+
+# mobile: generated native folders (EAS runs prebuild) and local-only files
+mobile/android/
+mobile/ios/
+mobile/.expo/
+mobile/dist/
+mobile/web-build/
+mobile/.env
+mobile/.env*.local
+mobile/.kotlin/
+*.jks
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+*.tsbuildinfo
+npm-debug.*
+.DS_Store
