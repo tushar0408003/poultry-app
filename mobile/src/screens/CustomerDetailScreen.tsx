@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from 'react';
-import { ActivityIndicator, Linking, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../api/client';
 import { useCustomer, useCustomerPayments, useSalesInfinite } from '../api/hooks';
 import { PaymentRow, SaleRow } from '../components/ledger';
@@ -12,6 +12,7 @@ import { formatDate } from '../utils/dates';
 import { formatINR, formatKg } from '../utils/money';
 import { mergeReceipts } from '../utils/receipts';
 import { usePullToRefresh } from '../utils/usePullToRefresh';
+import { whatsappUrl } from '../utils/whatsapp';
 
 /** Customer profile: lifetime totals, outstanding balance, sales and payment history. */
 export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'CustomerDetail'>) {
@@ -88,6 +89,18 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
             style={{ flex: 1 }}
           />
         </View>
+        {customer.phone && s.outstandingBalance > 0 ? (
+          <Button
+            title="Send balance on WhatsApp"
+            variant="secondary"
+            icon="logo-whatsapp"
+            onPress={() =>
+              Linking.openURL(
+                whatsappUrl(customer.phone, `Namaste ${customer.ownerName}, your balance due is ${formatINR(s.outstandingBalance)}. Thank you.`),
+              ).catch(() => Alert.alert('Could not open WhatsApp'))
+            }
+          />
+        ) : null}
       </HeroStat>
 
       <View style={{ height: spacing.md }} />

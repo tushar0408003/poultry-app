@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useListBottomPadding } from './Screen';
 import { errorMessage } from '../api/client';
 import { useSuppliers } from '../api/hooks';
 import { colors, font, spacing } from '../theme';
@@ -14,6 +15,7 @@ export function SuppliersList({ onOpen }: { onOpen: (id: string) => void }) {
   const debounced = useDebounced(search.trim());
   const { data, isLoading, error, refetch } = useSuppliers(debounced || undefined);
   const pull = usePullToRefresh(refetch);
+  const listBottom = useListBottomPadding();
 
   const totalDue = (data ?? []).reduce((s, x) => s + x.stats.balance, 0);
 
@@ -22,12 +24,12 @@ export function SuppliersList({ onOpen }: { onOpen: (id: string) => void }) {
       style={{ backgroundColor: colors.background }}
       data={data ?? []}
       keyExtractor={(s) => s.id}
-      contentContainerStyle={{ paddingBottom: spacing.lg }}
+      contentContainerStyle={{ paddingBottom: listBottom }}
       {...pull}
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={
         <View style={styles.header}>
-          <Input value={search} onChangeText={setSearch} placeholder="Search name or phone" />
+          <Input icon="search-outline" value={search} onChangeText={setSearch} placeholder="Search name or phone" />
           {data && data.length > 0 && (
             <Text style={styles.summary}>
               {data.length} supplier{data.length === 1 ? '' : 's'} · Total to pay{' '}
@@ -46,7 +48,7 @@ export function SuppliersList({ onOpen }: { onOpen: (id: string) => void }) {
         )
       }
       renderItem={({ item }) => (
-        <Pressable style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]} onPress={() => onOpen(item.id)}>
+        <Pressable accessibilityRole="button" style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]} onPress={() => onOpen(item.id)}>
           <Avatar name={item.ownerName} />
           <View style={{ flex: 1 }}>
             <Text style={styles.name}>{item.ownerName}</Text>

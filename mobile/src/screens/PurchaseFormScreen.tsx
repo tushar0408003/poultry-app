@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { Alert } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text } from 'react-native';
 import { z } from 'zod';
 import { errorMessage } from '../api/client';
 import { useCreatePurchase, useDeletePurchase, usePurchase, useSupplier, useUpdatePurchase } from '../api/hooks';
@@ -9,7 +9,7 @@ import { DateField } from '../components/DateField';
 import { Screen } from '../components/Screen';
 import { Banner, Button, Card, Field, Input, Loading, Row } from '../components/ui';
 import type { RootScreenProps } from '../navigation/types';
-import { colors, spacing } from '../theme';
+import { colors, font, spacing } from '../theme';
 import { todayString } from '../utils/dates';
 import { paiseToINR, toGrams, toInputString, toPaise } from '../utils/money';
 import { useToast } from '../components/Toast';
@@ -192,15 +192,22 @@ export function PurchaseFormScreen({ route, navigation }: RootScreenProps<'Purch
       {text('notes', 'Notes (optional)', { multiline: true })}
       <Button title={id ? 'Save changes' : 'Add purchase'} icon="checkmark" onPress={submit} loading={isSubmitting} />
       {id && (
-        <Button
-          title="Delete purchase"
-          variant="danger"
-          icon="trash-outline"
+        // Same quiet delete link as the other edit screens, so it isn't mistaken for a second save.
+        <Pressable
+          accessibilityRole="button"
           onPress={confirmDelete}
-          loading={remove.isPending}
-          style={{ marginTop: spacing.xl }}
-        />
+          disabled={remove.isPending}
+          hitSlop={8}
+          style={({ pressed }) => [styles.delete, (pressed || remove.isPending) && { opacity: 0.6 }]}
+        >
+          <Text style={styles.deleteText}>{remove.isPending ? 'Deleting…' : 'Delete purchase'}</Text>
+        </Pressable>
       )}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  delete: { alignSelf: 'center', marginTop: spacing.xxl, paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
+  deleteText: { fontSize: font.label, fontWeight: '700', color: colors.danger },
+});

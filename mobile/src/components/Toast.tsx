@@ -24,7 +24,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [opacity] = useState(() => new Animated.Value(0));
-  const { bottom } = useSafeAreaInsets();
+  const { top } = useSafeAreaInsets();
   const queryClient = useQueryClient();
 
   const show = useCallback(
@@ -62,9 +62,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={show}>
       {children}
       {toast && (
-        // Sits above the tab bar so it never covers the + button.
+        // Just under the header: at the bottom it covered Save buttons and the + tab.
         <Animated.View
-          style={[styles.toast, { bottom: bottom + 84, opacity }, toast.tone === 'error' && { backgroundColor: colors.danger }]}
+          style={[styles.toast, { top: top + 64, opacity }, toast.tone === 'error' && { backgroundColor: colors.danger }]}
           accessibilityLiveRegion="polite"
           accessibilityRole="alert"
         >

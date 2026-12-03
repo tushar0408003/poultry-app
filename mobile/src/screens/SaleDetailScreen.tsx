@@ -2,8 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLayoutEffect } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../api/client';
-import { useDeletePayment, useDeleteSale, useSale } from '../api/hooks';
-import type { Payment } from '../api/types';
+import { useDeleteSale, useSale } from '../api/hooks';
 import { PaymentRow, StatusBadge } from '../components/ledger';
 import { Screen } from '../components/Screen';
 import { HeroStat } from '../components/StatCard';
@@ -20,7 +19,6 @@ export function SaleDetailScreen({ route, navigation }: RootScreenProps<'SaleDet
   const { data: sale, isLoading, error, refetch } = useSale(id);
   const pull = usePullToRefresh(refetch);
   const deleteSale = useDeleteSale();
-  const deletePayment = useDeletePayment();
   const toast = useToast();
 
   useLayoutEffect(() => {
@@ -60,26 +58,6 @@ export function SaleDetailScreen({ route, navigation }: RootScreenProps<'SaleDet
               Alert.alert('Could not delete', errorMessage(e));
             }
           },
-        },
-      ],
-    );
-  };
-
-  const confirmDeletePayment = (p: Payment) => {
-    Alert.alert(
-      'Delete this payment?',
-      `${formatINR(p.amount)} ${p.paymentMode === 'CASH' ? 'cash' : 'online'} on ${formatDate(p.paymentDate)}.\n\n` +
-        'Use this only to fix a wrong entry. The whole payment is removed, including any part of it that paid old dues or other sales, and those balances go back up.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () =>
-            deletePayment
-              .mutateAsync(p.id)
-              .then(() => toast({ message: 'Payment deleted' }))
-              .catch((e) => Alert.alert('Could not delete', errorMessage(e))),
         },
       ],
     );
@@ -145,8 +123,7 @@ export function SaleDetailScreen({ route, navigation }: RootScreenProps<'SaleDet
             <PaymentRow
               key={p.id}
               payment={p}
-              onDelete={() => confirmDeletePayment(p)}
-              // Money received with the sale is part of the sale; other payments open on their own.
+              // Money received with the sale is part of the sale; other payments open on their own (delete is there).
               onPress={() => (p.source === 'SALE_ENTRY' ? navigation.navigate('EditSale', { id }) : navigation.navigate('EditPayment', { id: p.id }))}
             />
           ))

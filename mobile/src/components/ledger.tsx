@@ -32,7 +32,7 @@ export function SaleRow({
   showCustomer?: boolean;
 }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}>
       <View style={styles.rowTop}>
         <Text style={styles.rowTitle} numberOfLines={1}>
           {showCustomer ? (sale.customer?.ownerName ?? 'Unknown customer') : formatDateShort(sale.saleDate)}
@@ -58,12 +58,10 @@ export function SaleRow({
 export function PaymentRow({
   payment,
   showCustomer,
-  onDelete,
   onPress,
 }: {
   payment: Payment & { covers?: string | null; modeLabel?: string };
   showCustomer?: boolean;
-  onDelete?: () => void;
   /** Opens the payment to edit it. */
   onPress?: () => void;
 }) {
@@ -76,7 +74,7 @@ export function PaymentRow({
       onPress={onPress}
       style={({ pressed }) => [styles.paymentRow, pressed && { opacity: 0.7 }]}
     >
-      <View style={[styles.modeIcon, { backgroundColor: online ? '#F4F3FF' : colors.receivedBg }]}>
+      <View style={[styles.modeIcon, { backgroundColor: online ? colors.onlineBg : colors.receivedBg }]}>
         <Ionicons name={online ? 'phone-portrait-outline' : 'cash-outline'} size={20} color={online ? colors.online : colors.received} />
       </View>
       <View style={{ flex: 1 }}>
@@ -92,11 +90,6 @@ export function PaymentRow({
         {payment.covers ? <Text style={styles.sub}>Paid {payment.covers}</Text> : null}
       </View>
       <Text style={[styles.amount, styles.green]}>+{formatINR(payment.amount)}</Text>
-      {onDelete && (
-        <Pressable onPress={onDelete} hitSlop={10} accessibilityLabel="Delete payment" style={{ marginLeft: spacing.sm }}>
-          <Ionicons name="trash-outline" size={20} color={colors.textMuted} />
-        </Pressable>
-      )}
       {onPress && <Ionicons name="chevron-forward" size={18} color={colors.textMuted} style={{ marginLeft: spacing.sm }} />}
     </Pressable>
   );
@@ -104,7 +97,7 @@ export function PaymentRow({
 
 const styles = StyleSheet.create({
   badge: { paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill },
-  badgeText: { fontSize: 12, fontWeight: '700' },
+  badgeText: { fontSize: font.small, fontWeight: '700' },
   row: { paddingVertical: spacing.md, paddingHorizontal: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.background },
   rowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
   rowTitle: { fontSize: font.body + 1, fontWeight: '700', color: colors.text, flex: 1, marginRight: spacing.sm },

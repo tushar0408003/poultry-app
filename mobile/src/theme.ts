@@ -7,6 +7,7 @@ export const colors = {
   primary: '#1F5EFF',
   primaryText: '#FFFFFF',
   primaryDark: '#1747C8',
+  primaryBg: '#EEF4FF',
   textSecondary: '#344054',
   inputBorder: '#D0D5DD',
   received: '#15803D', // green: money received
@@ -20,6 +21,7 @@ export const colors = {
   sales: '#1F5EFF',
   salesBg: '#EEF4FF',
   online: '#6941C6',
+  onlineBg: '#F4F3FF',
   overlay: 'rgba(16, 24, 40, 0.45)',
 } as const;
 

@@ -12,6 +12,9 @@ const RevealContext = createContext<() => void>(() => {});
 /** Scrolls the focused input above the keyboard. Called by `Input` on focus; a no-op outside `Screen`. */
 export const useRevealFocusedInput = () => useContext(RevealContext);
 
+/** Bottom padding for lists that don't use `Screen`: clears the phone's nav bar and the raised + tab button. */
+export const useListBottomPadding = () => spacing.xxl * 2 + useSafeAreaInsets().bottom;
+
 /**
  * Scrollable screen body with optional pull-to-refresh and keyboard handling.
  * Expo apps are edge-to-edge on Android, so the window does not resize for the keyboard:

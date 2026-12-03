@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useListBottomPadding } from '../components/Screen';
 import { errorMessage } from '../api/client';
 import { useSalesInfinite } from '../api/hooks';
 import type { CustomerSummary, PaymentStatus } from '../api/types';
@@ -32,6 +33,7 @@ export function TransactionsScreen({ navigation }: TabScreenProps<'Transactions'
   );
   const { data, isLoading, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useSalesInfinite(query);
   const pull = usePullToRefresh(refetch);
+  const listBottom = useListBottomPadding();
   const sales = data?.pages.flatMap((p) => p.items) ?? [];
   const total = data?.pages[0]?.total ?? 0;
   const hasFilters = !!(debouncedSearch || date || customer || status);
@@ -39,6 +41,7 @@ export function TransactionsScreen({ navigation }: TabScreenProps<'Transactions'
   const header = (
     <View style={styles.filters}>
       <Input
+        icon="search-outline"
         value={search}
         onChangeText={setSearch}
         placeholder="Search customer name or phone"
@@ -72,6 +75,7 @@ export function TransactionsScreen({ navigation }: TabScreenProps<'Transactions'
       data={sales}
       keyExtractor={(s) => s.id}
       ListHeaderComponent={header}
+      contentContainerStyle={{ paddingBottom: listBottom }}
       renderItem={({ item }) => <SaleRow sale={item} onPress={() => navigation.navigate('SaleDetail', { id: item.id })} />}
       onEndReached={() => hasNextPage && !isFetchingNextPage && fetchNextPage()}
       onEndReachedThreshold={0.4}

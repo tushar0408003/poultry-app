@@ -28,7 +28,7 @@ export function CollectPaymentScreen({ route, navigation }: RootScreenProps<'Col
   return (
     <Screen>
       <Text style={styles.shop}>{customer.ownerName}</Text>
-      <Text style={styles.hint}>The payment clears the outstanding first, then the oldest unpaid sales.</Text>
+      <Text style={styles.hint}>This pays old dues first, then the oldest unpaid sales.</Text>
       <PaymentForm
         duePaise={Math.round(customer.stats.outstandingBalance * 100)}
         submitError={submitError}
@@ -38,7 +38,7 @@ export function CollectPaymentScreen({ route, navigation }: RootScreenProps<'Col
           try {
             const res = await allocate.mutateAsync(input);
             const n = res.payments.filter((p) => p.saleId).length;
-            const old = res.payments.length > n ? ' and the outstanding' : '';
+            const old = res.payments.length > n ? ' and old dues' : '';
             const first = res.payments[0];
             toast({
               message: `${formatINR(res.totalAllocated)} received from ${customer.ownerName}, applied to ${n} sale${n === 1 ? '' : 's'}${old}.`,

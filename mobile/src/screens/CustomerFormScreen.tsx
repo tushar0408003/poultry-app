@@ -118,7 +118,7 @@ export function CustomerFormScreen({ route, navigation }: RootScreenProps<'Custo
       {text('ownerName', 'Customer name', { autoCapitalize: 'words', autoFocus: !id })}
       {text('phone', 'Phone number (optional)', { keyboardType: 'phone-pad' })}
       {text('address', 'Address (optional)', { multiline: true })}
-      {text('outstanding', 'Outstanding ₹', { keyboardType: 'decimal-pad', placeholder: 'Old dues before using the app, 0 if none' })}
+      {text('outstanding', 'Old dues ₹', { keyboardType: 'decimal-pad', placeholder: 'Money owed before this app, 0 if none' })}
       <Button title={id ? 'Save changes' : 'Add customer'} icon="checkmark" onPress={submit} loading={isSubmitting} />
 
       {/* Destructive, so it lives here behind "Edit" and not on the profile people scroll through. */}

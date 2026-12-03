@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   heroNote: { fontSize: font.label, color: colors.textMuted },
   link: { fontSize: font.label, fontWeight: '700', color: colors.primary },
   stripNote: {
-    fontSize: 12,
+    fontSize: font.small,
     color: colors.textMuted,
     marginTop: spacing.xs + 2,
   },

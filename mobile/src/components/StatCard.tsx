@@ -123,5 +123,5 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   label: { fontSize: font.small, color: colors.textMuted, fontWeight: '600', flex: 1 },
   value: { fontSize: font.big - 4, fontWeight: '800', marginTop: spacing.sm },
-  footnote: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
+  footnote: { fontSize: font.small, color: colors.textMuted, marginTop: 2 },
 });

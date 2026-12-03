@@ -57,3 +57,10 @@ export function friendlyDate(s: string): string {
   if (s === addDaysString(today, -1)) return 'Yesterday';
   return formatDate(s);
 }
+
+/** "today", "yesterday", "12 days ago" */
+export function daysAgo(s: string, today = todayString()): string {
+  // Both at local noon, so rounding absorbs a DST hour.
+  const days = Math.round((fromDateString(today).getTime() - fromDateString(s).getTime()) / 86_400_000);
+  return days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
+}

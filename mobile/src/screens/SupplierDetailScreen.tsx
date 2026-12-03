@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../api/client';
 import { useDeleteSupplierPayment, useSupplier, useSupplierPayments, useSupplierPurchases } from '../api/hooks';
@@ -160,7 +161,7 @@ export function SupplierDetailScreen({ route, navigation }: RootScreenProps<'Sup
 function PurchaseRow({ purchase: p, onPress }: { purchase: Purchase; onPress: () => void }) {
   const paidWith = p.cashPaid + p.onlinePaid;
   return (
-    <Pressable style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]} onPress={onPress}>
+    <Pressable accessibilityRole="button" style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]} onPress={onPress}>
       <View style={{ flex: 1 }}>
         <Text style={styles.rowTitle}>{formatDate(p.purchaseDate)}</Text>
         <Text style={styles.muted}>
@@ -180,7 +181,13 @@ function PurchaseRow({ purchase: p, onPress }: { purchase: Purchase; onPress: ()
 
 function PaymentRow({ payment: p, onPress }: { payment: SupplierPayment; onPress: () => void }) {
   return (
-    <Pressable style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]} onPress={onPress}>
+    // Tapping only offers to delete (there is no edit), so the row says so.
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint="Delete this payment"
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}
+      onPress={onPress}
+    >
       <View style={{ flex: 1 }}>
         <Text style={styles.rowTitle}>{formatDate(p.paymentDate)}</Text>
         <Text style={styles.muted}>
@@ -190,6 +197,7 @@ function PaymentRow({ payment: p, onPress }: { payment: SupplierPayment; onPress
         </Text>
       </View>
       <Text style={[styles.rowTitle, { color: colors.received }]}>{formatINR(p.amount)}</Text>
+      <Ionicons name="trash-outline" size={20} color={colors.textMuted} style={{ marginLeft: spacing.md }} />
     </Pressable>
   );
 }

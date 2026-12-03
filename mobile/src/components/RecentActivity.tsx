@@ -38,8 +38,8 @@ export function RecentActivity({
   return (
     <View style={styles.card}>
       <View style={styles.tabs}>
-        <TabButton label="Sales" count={sales.length} icon="receipt-outline" active={tab === 'sales'} onPress={() => setTab('sales')} />
-        <TabButton label="Payments" count={receipts.length} icon="wallet-outline" active={tab === 'payments'} onPress={() => setTab('payments')} />
+        <TabButton label="Sales" icon="receipt-outline" active={tab === 'sales'} onPress={() => setTab('sales')} />
+        <TabButton label="Payments" icon="wallet-outline" active={tab === 'payments'} onPress={() => setTab('payments')} />
       </View>
 
       {tab === 'sales' ? (
@@ -67,13 +67,11 @@ export function RecentActivity({
 
 function TabButton({
   label,
-  count,
   icon,
   active,
   onPress,
 }: {
   label: string;
-  count: number;
   icon: keyof typeof Ionicons.glyphMap;
   active: boolean;
   onPress: () => void;
@@ -87,9 +85,6 @@ function TabButton({
     >
       <Ionicons name={icon} size={18} color={active ? colors.primary : colors.textMuted} />
       <Text style={[styles.tabText, active && styles.tabTextActive]}>{label}</Text>
-      <View style={[styles.count, active && styles.countActive]}>
-        <Text style={[styles.countText, active && styles.countTextActive]}>{count}</Text>
-      </View>
     </Pressable>
   );
 }
@@ -97,7 +92,7 @@ function TabButton({
 function SaleItem({ sale, last, onPress }: { sale: Sale; last: boolean; onPress: () => void }) {
   const name = sale.customer?.ownerName ?? 'Unknown customer';
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.item, !last && styles.divider, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.item, !last && styles.divider, pressed && styles.pressed]}>
       <Avatar name={name} size={42} />
       <View style={styles.middle}>
         <Text style={styles.title} numberOfLines={1}>
@@ -118,8 +113,8 @@ function SaleItem({ sale, last, onPress }: { sale: Sale; last: boolean; onPress:
 function PaymentItem({ payment, last, onPress }: { payment: Receipt; last: boolean; onPress: () => void }) {
   const online = payment.paymentMode === 'ONLINE';
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.item, !last && styles.divider, pressed && styles.pressed]}>
-      <View style={[styles.avatar, { backgroundColor: online ? '#F4F3FF' : colors.receivedBg }]}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.item, !last && styles.divider, pressed && styles.pressed]}>
+      <View style={[styles.avatar, { backgroundColor: online ? colors.onlineBg : colors.receivedBg }]}>
         <Ionicons name={online ? 'phone-portrait-outline' : 'cash-outline'} size={20} color={online ? colors.online : colors.received} />
       </View>
       <View style={styles.middle}>
@@ -178,10 +173,6 @@ const styles = StyleSheet.create({
   },
   tabText: { fontSize: font.label, fontWeight: '600', color: colors.textMuted },
   tabTextActive: { color: colors.text, fontWeight: '700' },
-  count: { minWidth: 22, paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.pill, backgroundColor: colors.border, alignItems: 'center' },
-  countActive: { backgroundColor: colors.salesBg },
-  countText: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
-  countTextActive: { color: colors.primary },
   item: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, paddingHorizontal: spacing.lg, gap: spacing.md },
   divider: { borderBottomWidth: 1, borderBottomColor: colors.border },
   pressed: { backgroundColor: colors.surface },
@@ -191,7 +182,7 @@ const styles = StyleSheet.create({
   sub: { fontSize: font.small, color: colors.textMuted, marginTop: 2 },
   right: { alignItems: 'flex-end', gap: 4, maxWidth: '40%' },
   amount: { fontSize: font.body, fontWeight: '800', color: colors.text },
-  ref: { fontSize: 12, color: colors.textMuted },
+  ref: { fontSize: font.small, color: colors.textMuted },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',

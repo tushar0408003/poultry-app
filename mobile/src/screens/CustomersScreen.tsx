@@ -1,11 +1,13 @@
 import { useLayoutEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useListBottomPadding } from '../components/Screen';
 import { errorMessage } from '../api/client';
 import { useCustomers } from '../api/hooks';
 import { SuppliersList } from '../components/SuppliersList';
 import { Avatar, EmptyState, ErrorState, IconButton, Input, Loading, Segmented } from '../components/ui';
 import type { TabScreenProps } from '../navigation/types';
 import { colors, font, spacing } from '../theme';
+import { daysAgo } from '../utils/dates';
 import { formatINR } from '../utils/money';
 import { useDebounced } from '../utils/useDebounced';
 import { usePullToRefresh } from '../utils/usePullToRefresh';
@@ -58,6 +60,7 @@ function CustomersList({ onOpen }: { onOpen: (id: string) => void }) {
   const debounced = useDebounced(search.trim());
   const { data, isLoading, error, refetch } = useCustomers(debounced || undefined);
   const pull = usePullToRefresh(refetch);
+  const listBottom = useListBottomPadding();
 
   // Highest due first: that is who the owner calls first.
   const sorted = [...(data ?? [])].sort((a, b) => b.stats.outstandingBalance - a.stats.outstandingBalance);
@@ -68,12 +71,12 @@ function CustomersList({ onOpen }: { onOpen: (id: string) => void }) {
       style={{ backgroundColor: colors.background }}
       data={sorted}
       keyExtractor={(c) => c.id}
-      contentContainerStyle={{ paddingBottom: spacing.lg }}
+      contentContainerStyle={{ paddingBottom: listBottom }}
       {...pull}
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={
         <View style={styles.header}>
-          <Input value={search} onChangeText={setSearch} placeholder="Search name or phone" />
+          <Input icon="search-outline" value={search} onChangeText={setSearch} placeholder="Search name or phone" />
           {data && data.length > 0 && (
             <Text style={styles.summary}>
               {data.length} customer{data.length === 1 ? '' : 's'} · Total due{' '}
@@ -93,13 +96,20 @@ function CustomersList({ onOpen }: { onOpen: (id: string) => void }) {
       }
       renderItem={({ item }) => (
         <Pressable
+          accessibilityRole="button"
           style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}
           onPress={() => onOpen(item.id)}
         >
           <Avatar name={item.ownerName} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.name}>{item.ownerName}</Text>
-            <Text style={styles.sub}>{item.phone || `${item.stats.salesCount} sale${item.stats.salesCount === 1 ? '' : 's'}`}</Text>
+            <Text style={styles.name} numberOfLines={1}>
+              {item.ownerName}
+            </Text>
+            <Text style={styles.sub} numberOfLines={1}>
+              {/* When they last paid tells the owner who to call first. */}
+              {item.stats.lastPaymentDate ? `Last paid ${daysAgo(item.stats.lastPaymentDate)}` : 'No payment yet'}
+              {item.phone ? ` · ${item.phone}` : ''}
+            </Text>
           </View>
           <Text style={[styles.due, item.stats.outstandingBalance === 0 && { color: colors.received }]}>
             {item.stats.outstandingBalance > 0 ? `${formatINR(item.stats.outstandingBalance)} due` : 'No dues'}

@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: spacing.lg,
     marginTop: spacing.md,
-    backgroundColor: colors.salesBg,
+    backgroundColor: colors.primaryBg,
     borderRadius: radius.md,
   },
   addText: { marginLeft: spacing.sm, fontSize: font.body, fontWeight: '700', color: colors.primary, flex: 1 },
