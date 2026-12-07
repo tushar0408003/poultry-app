@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   logo: { width: 80, height: 80, borderRadius: 18, alignSelf: 'center', marginBottom: spacing.sm },
-  title: { fontSize: font.heading, fontWeight: '800', color: brand.red, textAlign: 'center' },
+  title: { fontSize: font.heading, fontWeight: '800', color: brand.main, textAlign: 'center' },
   subtitle: { fontSize: font.body, color: colors.textMuted, textAlign: 'center', marginBottom: spacing.lg },
-  unlock: { backgroundColor: brand.red, borderColor: brand.red },
+  unlock: { backgroundColor: brand.main, borderColor: brand.main },
 });

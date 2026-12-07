@@ -103,7 +103,9 @@ function SaleItem({ sale, last, onPress }: { sale: Sale; last: boolean; onPress:
         </Text>
       </View>
       <View style={styles.right}>
-        <Text style={styles.amount}>{formatINR(sale.totalAmount)}</Text>
+        <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit>
+          {formatINR(sale.totalAmount)}
+        </Text>
         <StatusBadge status={sale.status} />
       </View>
     </Pressable>
@@ -127,7 +129,9 @@ function PaymentItem({ payment, last, onPress }: { payment: Receipt; last: boole
         </Text>
       </View>
       <View style={styles.right}>
-        <Text style={[styles.amount, { color: colors.received }]}>+{formatINR(payment.amount)}</Text>
+        <Text style={[styles.amount, { color: colors.received }]} numberOfLines={1} adjustsFontSizeToFit>
+          +{formatINR(payment.amount)}
+        </Text>
         {payment.transactionReference ? (
           <Text style={styles.ref} numberOfLines={1}>
             Ref {payment.transactionReference}

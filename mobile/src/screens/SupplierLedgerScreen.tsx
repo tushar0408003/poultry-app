@@ -1,12 +1,14 @@
 import { useLayoutEffect } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../api/client';
 import { useCustomerLedger, useSupplierLedger } from '../api/hooks';
 import type { SupplierLedgerEntry } from '../api/types';
-import { Screen } from '../components/Screen';
-import { Card, EmptyState, ErrorState, Loading, SectionTitle } from '../components/ui';
+import { useListBottomPadding } from '../components/Screen';
+import { HeroStat } from '../components/StatCard';
+import { EmptyState, ErrorState, Loading, Row, SectionTitle } from '../components/ui';
 import type { RootScreenProps } from '../navigation/types';
-import { colors, font, spacing } from '../theme';
+import { colors, font, radius, spacing } from '../theme';
 import { formatDate } from '../utils/dates';
 import { formatINR, formatKg } from '../utils/money';
 import { usePullToRefresh } from '../utils/usePullToRefresh';
@@ -16,7 +18,6 @@ type Entry = Omit<SupplierLedgerEntry, 'type' | 'rate'> & { rate?: number | null
 /** Words that differ between the supplier and customer balance sheets. */
 interface Labels {
   added: string;
-  addedColumn: string;
   paid: string;
   balance: (closing: number) => string;
   empty: string;
@@ -25,20 +26,18 @@ interface Labels {
 
 const SUPPLIER: Labels = {
   added: 'Purchases',
-  addedColumn: 'Purchase',
   paid: 'Paid',
   balance: (b) => (b < 0 ? 'Advance paid' : 'Balance to pay'),
   empty: 'No purchases or payments yet.',
-  note: 'Purchase = amount added to what you owe. Paid = money given to the supplier. Balance = still to pay.',
+  note: '+ is a purchase: you owe more. − is money you paid: you owe less.',
 };
 
 const CUSTOMER: Labels = {
   added: 'Sales',
-  addedColumn: 'Sale',
   paid: 'Received',
   balance: (b) => (b < 0 ? 'Advance received' : 'Balance due'),
   empty: 'No sales or payments yet.',
-  note: 'Sale = amount added to what the customer owes. Received = money from the customer. Balance = still due.',
+  note: '+ is a sale: they owe more. − is money received: they owe less.',
 };
 
 interface SheetData {
@@ -86,77 +85,76 @@ function BalanceSheet({
     navigation.setOptions({ title: 'Balance sheet' });
   }, [navigation]);
   const pull = usePullToRefresh(refetch);
+  const bottomPadding = useListBottomPadding();
 
   if (isLoading) return <Loading />;
   if (error || !data) return <ErrorState message={errorMessage(error)} onRetry={refetch} />;
 
+  const hasEntries = !(data.entries.length <= 1 && data.openingBalance === 0);
+  // A FlatList, not Screen: the server sends the whole history, which can run to thousands of lines.
   return (
-    <Screen {...pull}>
-      <Text style={styles.name}>{data.ownerName}</Text>
-      <Card style={styles.summary}>
-        <SummaryLine label="Old dues" value={formatINR(data.openingBalance)} />
-        <SummaryLine label={`+ ${l.added}`} value={formatINR(data.added)} color={colors.sales} />
-        <SummaryLine label={`− ${l.paid}`} value={formatINR(data.paid)} color={colors.received} />
-        <View style={styles.summaryTotal}>
-          <Text style={styles.totalLabel}>{l.balance(data.closingBalance)}</Text>
-          <Text style={[styles.totalValue, { color: balanceColor(data.closingBalance) }]}>{formatINR(Math.abs(data.closingBalance))}</Text>
-        </View>
-      </Card>
-
-      <SectionTitle>Statement</SectionTitle>
-      <Card style={styles.card}>
-        {/* Amounts get the full width under each entry, so big numbers don't wrap on a phone. */}
-        <View style={[styles.row, styles.head, styles.amounts]}>
-          <Text style={[styles.headText, styles.num]}>{l.addedColumn}</Text>
-          <Text style={[styles.headText, styles.num]}>{l.paid}</Text>
-          <Text style={[styles.headText, styles.num]}>Balance</Text>
-        </View>
-        {data.entries.length <= 1 && data.openingBalance === 0 ? (
-          <EmptyState message={l.empty} />
-        ) : (
-          data.entries.map((e) => <LedgerRow key={e.id} entry={e} />)
-        )}
-        <View style={[styles.row, styles.total]}>
-          <Text style={styles.totalText}>Total</Text>
-          <View style={styles.amounts}>
-            <Text style={[styles.totalText, styles.num]}>{formatINR(data.openingBalance + data.added)}</Text>
-            <Text style={[styles.totalText, styles.num, { color: colors.received }]}>{formatINR(data.paid)}</Text>
-            <Text style={[styles.totalText, styles.num, { color: balanceColor(data.closingBalance) }]}>{formatINR(data.closingBalance)}</Text>
-          </View>
-        </View>
-      </Card>
-      <Text style={styles.note}>{l.note}</Text>
-    </Screen>
+    <FlatList
+      style={styles.list}
+      contentContainerStyle={{ padding: spacing.lg, paddingBottom: bottomPadding }}
+      {...pull}
+      data={hasEntries ? data.entries : []}
+      keyExtractor={(e) => e.id}
+      initialNumToRender={15}
+      ListHeaderComponent={
+        <>
+          <Text style={styles.name}>{data.ownerName}</Text>
+          <HeroStat
+            label={l.balance(data.closingBalance)}
+            value={formatINR(Math.abs(data.closingBalance))}
+            color={balanceColor(data.closingBalance)}
+          >
+            <View>
+              <Row label="Old dues" value={formatINR(data.openingBalance)} />
+              <Row label={`+ ${l.added}`} value={formatINR(data.added)} />
+              <Row label={`− ${l.paid}`} value={formatINR(data.paid)} color={colors.received} />
+            </View>
+          </HeroStat>
+          <SectionTitle>Every entry, oldest first</SectionTitle>
+        </>
+      }
+      renderItem={({ item, index }) => <LedgerRow entry={item} first={index === 0} last={index === data.entries.length - 1} />}
+      ListEmptyComponent={<EmptyState message={l.empty} />}
+      ListFooterComponent={hasEntries ? <Text style={styles.note}>{l.note}</Text> : undefined}
+    />
   );
 }
 
-function LedgerRow({ entry: e }: { entry: Entry }) {
+/** One passbook line: what happened, + or − amount, and the balance after it. */
+function LedgerRow({ entry: e, first, last }: { entry: Entry; first: boolean; last: boolean }) {
+  // A sale / purchase can carry money paid at the time too, so only a line with nothing added is a plain payment.
+  const paid = e.debit === 0;
+  const opening = !e.date;
+  const tone = paid ? { fg: colors.received, bg: colors.receivedBg } : opening ? { fg: colors.textMuted, bg: colors.surface } : { fg: colors.sales, bg: colors.salesBg };
+  const detail = [
+    e.date ? formatDate(e.date) : null,
+    e.weight != null ? `${formatKg(e.weight)}${e.rate != null ? ` × ${formatINR(e.rate)}/kg` : ''}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
-    <View style={styles.row}>
-      <Text style={styles.text}>
-        <Text style={styles.date}>{e.date ? formatDate(e.date) : 'Opening'}</Text> · {e.description}
-        {e.weight != null && (
-          <Text style={styles.sub}>
-            {' · '}
-            {formatKg(e.weight)}
-            {e.rate != null && ` × ${formatINR(e.rate)}/kg`}
-          </Text>
-        )}
-      </Text>
-      <View style={styles.amounts}>
-        <Text style={[styles.num, styles.value]}>{e.debit ? formatINR(e.debit) : '–'}</Text>
-        <Text style={[styles.num, styles.value, { color: e.credit ? colors.received : colors.textMuted }]}>{e.credit ? formatINR(e.credit) : '–'}</Text>
-        <Text style={[styles.num, styles.value, styles.bold, { color: balanceColor(e.balance) }]}>{formatINR(e.balance)}</Text>
+    // Rows draw the card's border themselves, so the list can stay virtualized.
+    <View style={[styles.row, first && styles.rowFirst, last && styles.rowLast]}>
+      <View style={[styles.icon, { backgroundColor: tone.bg }]}>
+        <Ionicons name={paid ? 'cash-outline' : opening ? 'time-outline' : 'receipt-outline'} size={20} color={tone.fg} />
       </View>
-    </View>
-  );
-}
-
-function SummaryLine({ label, value, color }: { label: string; value: string; color?: string }) {
-  return (
-    <View style={styles.summaryLine}>
-      <Text style={styles.summaryLabel}>{label}</Text>
-      <Text style={[styles.summaryValue, color ? { color } : null]}>{value}</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.desc} numberOfLines={2}>
+          {e.description}
+        </Text>
+        {detail ? <Text style={styles.sub}>{detail}</Text> : null}
+      </View>
+      <View style={styles.right}>
+        <Text style={[styles.amount, { color: tone.fg }]} numberOfLines={1} adjustsFontSizeToFit>{paid ? `− ${formatINR(e.credit)}` : `+ ${formatINR(e.debit)}`}</Text>
+        {!paid && e.credit > 0 && <Text style={[styles.sub, { color: colors.received, fontWeight: '700' }]}>− {formatINR(e.credit)} paid</Text>}
+        <Text style={styles.sub} numberOfLines={1} adjustsFontSizeToFit>
+          Balance <Text style={{ color: balanceColor(e.balance), fontWeight: '700' }}>{formatINR(e.balance)}</Text>
+        </Text>
+      </View>
     </View>
   );
 }
@@ -165,39 +163,24 @@ const balanceColor = (balance: number) => (balance > 0 ? colors.due : colors.rec
 
 const styles = StyleSheet.create({
   name: { fontSize: font.title, fontWeight: '800', color: colors.text, marginBottom: spacing.md },
-  summary: { paddingVertical: spacing.sm },
-  summaryLine: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.xs + 2 },
-  summaryLabel: { fontSize: font.body, color: colors.textMuted },
-  summaryValue: { fontSize: font.body, fontWeight: '700', color: colors.text },
-  summaryTotal: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: spacing.sm,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  totalLabel: { fontSize: font.body + 1, fontWeight: '800', color: colors.text },
-  totalValue: { fontSize: font.title + 2, fontWeight: '800' },
-  card: { padding: 0, overflow: 'hidden', marginTop: spacing.md },
+  list: { flex: 1, backgroundColor: colors.background },
   row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
     paddingVertical: spacing.md,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderColor: colors.border,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    gap: spacing.xs,
   },
-  amounts: { flexDirection: 'row', gap: spacing.sm },
-  head: { backgroundColor: colors.surface, paddingVertical: spacing.sm },
-  headText: { fontSize: font.small, fontWeight: '700', color: colors.textMuted },
-  num: { flex: 1, textAlign: 'right' },
-  date: { fontWeight: '700' },
-  text: { fontSize: font.label, color: colors.text },
-  sub: { color: colors.textMuted },
-  value: { fontSize: font.label, color: colors.text },
-  bold: { fontWeight: '700' },
-  total: { backgroundColor: colors.surface, borderBottomWidth: 0 },
-  totalText: { fontSize: font.label, fontWeight: '800', color: colors.text },
+  rowFirst: { borderTopWidth: 1, borderTopLeftRadius: radius.md, borderTopRightRadius: radius.md },
+  rowLast: { borderBottomLeftRadius: radius.md, borderBottomRightRadius: radius.md },
+  icon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  desc: { fontSize: font.body, fontWeight: '700', color: colors.text },
+  sub: { fontSize: font.small, color: colors.textMuted, marginTop: 2 },
+  right: { alignItems: 'flex-end', maxWidth: '45%', flexShrink: 0 },
+  amount: { fontSize: font.body, fontWeight: '800' },
   note: { fontSize: font.small, color: colors.textMuted, marginTop: spacing.md },
 });

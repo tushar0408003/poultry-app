@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
   container: { flexGrow: 1 },
   hero: {
     alignItems: 'center',
-    backgroundColor: brand.red,
+    backgroundColor: brand.main,
     paddingHorizontal: spacing.xl,
     paddingBottom: spacing.xxl + 48, // room for the card to overlap
     borderBottomLeftRadius: 32,
@@ -159,14 +159,14 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg + 4,
     padding: spacing.xl,
     elevation: 4,
-    shadowColor: '#5C1010',
+    shadowColor: '#134E4A',
     shadowOpacity: 0.12,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 6 },
   },
   loginButton: {
-    backgroundColor: brand.red,
-    borderColor: brand.red,
+    backgroundColor: brand.main,
+    borderColor: brand.main,
     marginTop: spacing.sm,
   },
   cardTitle: { fontSize: font.heading, fontWeight: '700', color: colors.text },
