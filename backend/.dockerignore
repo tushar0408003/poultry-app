@@ -1,0 +1,12 @@
+node_modules
+dist
+coverage
+test
+.env
+.env.*
+backup-*/
+dump/
+*.tsbuildinfo
+Dockerfile
+compose.yaml
+Caddyfile
