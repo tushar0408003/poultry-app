@@ -9,11 +9,11 @@
     "preview": {
       "distribution": "internal",
       "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://poultry-app-rbom.onrender.com" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://p01--poultry-app--sbtvb6g25fp8.code.run" }
     },
     "production": {
       "android": { "buildType": "app-bundle" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://poultry-app-rbom.onrender.com" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://p01--poultry-app--sbtvb6g25fp8.code.run" }
     }
   },
   "submit": { "production": {} }

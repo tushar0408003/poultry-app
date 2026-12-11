@@ -7,7 +7,6 @@ node_modules/
 .github/
 backend/
 docs/
-tushar/
 
 # mobile: generated native folders (EAS runs prebuild) and local-only files
 mobile/android/

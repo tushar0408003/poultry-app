@@ -1,5 +1,4 @@
-# Production image for the API. Build on the server itself (docker compose up --build)
-# so the image matches its CPU (Oracle Ampere = ARM64).
+# Production image for the API (deployed on Northflank: build context /backend).
 FROM node:22-alpine AS build
 WORKDIR /app
 RUN corepack enable

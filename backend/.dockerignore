@@ -8,5 +8,3 @@ backup-*/
 dump/
 *.tsbuildinfo
 Dockerfile
-compose.yaml
-Caddyfile
