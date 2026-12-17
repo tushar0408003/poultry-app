@@ -1,0 +1,19 @@
+# Cloud Build: builds backend/ and deploys it to the Cloud Run service poultry-api.
+# The Dockerfile lives in backend/, so the root needs this file for the trigger to find a build.
+substitutions:
+  _REGION: asia-south1
+  _SERVICE: poultry-api
+  _IMAGE: asia-south1-docker.pkg.dev/${PROJECT_ID}/cloud-run-source-deploy/poultry-api:${COMMIT_SHA}
+
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ['build', '-t', '${_IMAGE}', 'backend']
+  - name: gcr.io/cloud-builders/docker
+    args: ['push', '${_IMAGE}']
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: gcloud
+    args: ['run', 'deploy', '${_SERVICE}', '--image', '${_IMAGE}', '--region', '${_REGION}', '--allow-unauthenticated']
+
+images: ['${_IMAGE}']
+options:
+  logging: CLOUD_LOGGING_ONLY
