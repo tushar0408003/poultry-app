@@ -4,6 +4,7 @@ import {
   parseDecimal,
   paymentStatus,
   rupeesToPaise,
+  searchAmount,
 } from './money';
 
 describe('money', () => {
@@ -35,6 +36,15 @@ describe('money', () => {
     it('rejects too many decimal places', () => {
       expect(() => rupeesToPaise('1.234')).toThrow(/more than 2 decimal/);
     });
+  });
+
+  it('reads a search as an amount only when it is one', () => {
+    expect(searchAmount('12000')).toBe(12000);
+    expect(searchAmount(' ₹12,000.50 ')).toBe(12000.5);
+    expect(searchAmount('9876543210')).toBe(9876543210); // also still searched as a phone
+    expect(searchAmount('ravi')).toBeNull();
+    expect(searchAmount('12.345')).toBeNull();
+    expect(searchAmount('9'.repeat(30))).toBeNull();
   });
 
   it('derives payment status', () => {

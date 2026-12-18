@@ -15,6 +15,7 @@ import type {
   SaleInput,
   Purchase,
   PurchaseInput,
+  PaymentsQuery,
   SalesQuery,
   Supplier,
   SupplierInput,
@@ -83,6 +84,8 @@ export const paymentsApi = {
     api
       .post<{ payments: Payment[]; totalAllocated: number }>('/payments/allocate', { customerId, ...input })
       .then((r) => r.data),
+  list: (query: PaymentsQuery, page: number) =>
+    api.get<Paginated<Payment>>('/payments', { params: clean({ ...query, page, limit: 20 }) }).then((r) => r.data),
   bySale: (saleId: string) => api.get<Payment[]>(`/payments/${saleId}`).then((r) => r.data),
   byCustomer: (customerId: string, page = 1) =>
     api.get<Paginated<Payment>>(`/payments/customer/${customerId}`, { params: { page, limit: 20 } }).then((r) => r.data),

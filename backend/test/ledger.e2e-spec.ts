@@ -302,6 +302,13 @@ describe('Supplier ledger (e2e)', () => {
       expect(partial.items.map((s: { id: string }) => s.id)).toEqual([second]);
       expect((await get('/sales?search=gupta').expect(200)).body.total).toBe(0);
       expect((await get('/sales?date=2026-10-10').expect(200)).body.total).toBe(1);
+      // Amount search matches the sale total, with or without ₹ and commas, alongside other filters.
+      expect((await get('/sales?search=1500').expect(200)).body.items.map((s: { id: string }) => s.id)).toEqual([second]);
+      expect((await get(`/sales?search=${encodeURIComponent('₹1,500')}&status=PAID`).expect(200)).body.total).toBe(0);
+      // Payments: by amount and by customer name.
+      expect((await get('/payments?search=1000').expect(200)).body.items.map((p: { amount: number }) => p.amount)).toEqual([1000]);
+      expect((await get('/payments?search=ravi').expect(200)).body.total).toBeGreaterThan(0);
+      expect((await get('/payments?search=gupta').expect(200)).body.total).toBe(0);
     });
 
     it('deleting a wrong payment restores the balance', async () => {

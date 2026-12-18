@@ -51,6 +51,17 @@ export const kgToGrams = (v: number | string) => parseDecimal(v, 3);
 
 /** Integer minor units -> major units for JSON output. */
 export const paiseToRupees = (paise: number): number => paise / PAISE_PER_RUPEE;
+/** A search such as "12000", "12,000" or "₹12,000.50" read as rupees; null when it is not an amount. */
+export function searchAmount(search: string): number | null {
+  const text = search.replace(/[₹,\s]/g, '');
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
+  try {
+    return paiseToRupees(rupeesToPaise(text));
+  } catch {
+    return null; // too many digits to be an amount (still searched as a phone number)
+  }
+}
+
 export const gramsToKg = (grams: number): number => grams / GRAMS_PER_KG;
 
 /** Mongo expression: a stored rupee field -> integer paise, so $sum over it is exact (no 0.1 + 0.2 drift). */

@@ -6,6 +6,7 @@ import type {
   PurchaseInput,
   ReportKind,
   SaleInput,
+  PaymentsQuery,
   SalesQuery,
   SupplierInput,
   SupplierPaymentInput,
@@ -17,6 +18,7 @@ export const queryKeys = {
   sale: (id: string) => ['sale', id] as const,
   customers: (search?: string) => ['customers', search ?? ''] as const,
   customer: (id: string) => ['customer', id] as const,
+  payments: (query: PaymentsQuery) => ['payments', query] as const,
   customerPayments: (id: string) => ['customerPayments', id] as const,
   customerLedger: (id: string) => ['customerLedger', id] as const,
   suppliers: (search?: string) => ['suppliers', search ?? ''] as const,
@@ -66,6 +68,14 @@ export const useCustomerPayments = (id: string) =>
   useInfiniteQuery({
     queryKey: queryKeys.customerPayments(id),
     queryFn: ({ pageParam }) => paymentsApi.byCustomer(id, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.hasMore ? last.page + 1 : undefined),
+  });
+
+export const useAllPayments = (query: PaymentsQuery) =>
+  useInfiniteQuery({
+    queryKey: queryKeys.payments(query),
+    queryFn: ({ pageParam }) => paymentsApi.list(query, pageParam),
     initialPageParam: 1,
     getNextPageParam: (last) => (last.hasMore ? last.page + 1 : undefined),
   });

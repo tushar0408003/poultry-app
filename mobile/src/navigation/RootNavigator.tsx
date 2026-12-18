@@ -1,9 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createStackNavigator } from '@react-navigation/stack';
 import { useQueryClient } from '@tanstack/react-query';
-import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthContext';
 import { Loading } from '../components/ui';
@@ -20,6 +19,7 @@ import { EditSaleScreen } from '../screens/EditSaleScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { ReportsScreen } from '../screens/ReportsScreen';
 import { SaleDetailScreen } from '../screens/SaleDetailScreen';
+import { PaymentsScreen } from '../screens/PaymentsScreen';
 import { PaySupplierScreen } from '../screens/PaySupplierScreen';
 import { PurchaseFormScreen } from '../screens/PurchaseFormScreen';
 import { CustomerLedgerScreen, SupplierLedgerScreen } from '../screens/SupplierLedgerScreen';
@@ -29,13 +29,16 @@ import { TransactionsScreen } from '../screens/TransactionsScreen';
 import { colors } from '../theme';
 import type { RootStackParamList, TabParamList } from './types';
 
-const Stack = createNativeStackNavigator<RootStackParamList>();
+// One cross-dissolve timing for stack pushes and tab switches; the library defaults (~150ms) barely show on Android.
+const fade = { animation: 'timing', config: { duration: 300 } } as const;
+
+const Stack = createStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
 
 const TAB_ICONS: Record<keyof TabParamList, keyof typeof Ionicons.glyphMap> = {
   Dashboard: 'home',
   Customers: 'people',
-  AddSale: 'add-circle',
+  AddSale: 'add',
   Transactions: 'list',
   Reports: 'bar-chart',
 };
@@ -51,28 +54,24 @@ function MainTabs() {
       screenOptions={({ route }) => ({
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
-        tabBarLabelStyle: { fontSize: 13, fontWeight: '600' },
-        tabBarStyle: { height: 64 + bottom, paddingTop: 6, paddingBottom: bottom },
+        tabBarShowLabel: false,
+        tabBarStyle: { height: 60 + bottom, paddingBottom: bottom, paddingTop: 10 },
         headerTitleStyle: { fontSize: 20, fontWeight: '700' },
         headerShadowVisible: false,
-        tabBarIcon: ({ color, focused }) =>
-          // The main action gets a filled round button in the middle of the bar.
-          route.name === 'AddSale' ? (
-            <View style={{ width: 52, height: 52, borderRadius: 26, marginTop: -14, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', elevation: 3 }}>
-              <Ionicons name="add" size={32} color={colors.primaryText} />
-            </View>
-          ) : (
+        animation: 'fade',
+        transitionSpec: fade,
+        tabBarIcon: ({ color, focused }) => (
           <Ionicons
             name={focused ? TAB_ICONS[route.name] : (`${TAB_ICONS[route.name]}-outline` as keyof typeof Ionicons.glyphMap)}
             size={26}
             color={color}
           />
-          ),
+        ),
       })}
     >
       <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'Khata', tabBarLabel: 'Home', headerTitleAlign: 'left', headerTitleStyle: { fontSize: 24, fontWeight: '800' } }} />
       <Tab.Screen name="Customers" component={CustomersScreen} />
-      <Tab.Screen name="AddSale" component={AddSaleScreen} options={{ title: 'Add Sale', tabBarLabel: () => null, tabBarAccessibilityLabel: 'Add sale' }} />
+      <Tab.Screen name="AddSale" component={AddSaleScreen} options={{ title: 'Add Sale' }} />
       <Tab.Screen name="Transactions" component={TransactionsScreen} options={{ title: 'Sales' }} />
       <Tab.Screen name="Reports" component={ReportsScreen} />
     </Tab.Navigator>
@@ -87,7 +86,7 @@ export function RootNavigator() {
 
   return (
     <NavigationContainer theme={theme}>
-      <Stack.Navigator screenOptions={{ headerShadowVisible: false, headerTitleStyle: { fontWeight: '700' } }}>
+      <Stack.Navigator screenOptions={{ animation: 'fade', transitionSpec: { open: fade, close: fade }, headerShadowVisible: false, headerTitleStyle: { fontWeight: '700' } }}>
         {status === 'signedOut' ? (
           <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
         ) : (
@@ -97,6 +96,7 @@ export function RootNavigator() {
             <Stack.Screen name="EditSale" component={EditSaleScreen} options={{ title: 'Edit sale' }} />
             <Stack.Screen name="AddPayment" component={AddPaymentScreen} options={{ title: 'Add payment' }} />
             <Stack.Screen name="EditPayment" component={EditPaymentScreen} options={{ title: 'Edit payment' }} />
+            <Stack.Screen name="Payments" component={PaymentsScreen} options={{ title: 'Payments' }} />
             <Stack.Screen name="CustomerDetail" component={CustomerDetailScreen} options={{ title: 'Customer' }} />
             <Stack.Screen name="CustomerForm" component={CustomerFormScreen} options={{ title: 'Customer' }} />
             <Stack.Screen name="CollectPayment" component={CollectPaymentScreen} options={{ title: 'Receive payment' }} />

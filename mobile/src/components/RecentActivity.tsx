@@ -21,6 +21,7 @@ export function RecentActivity({
   onOpenSale,
   onOpenPayment,
   onSeeAllSales,
+  onSeeAllPayments,
   onAddSale,
 }: {
   sales: Sale[];
@@ -29,6 +30,7 @@ export function RecentActivity({
   /** Tapped payment: received with a sale opens that sale, others open to edit. */
   onOpenPayment: (payment: Receipt) => void;
   onSeeAllSales: () => void;
+  onSeeAllPayments: () => void;
   onAddSale: () => void;
 }) {
   const [tab, setTab] = useState<Tab>('sales');
@@ -59,7 +61,15 @@ export function RecentActivity({
       ) : receipts.length === 0 ? (
         <EmptyState icon="wallet-outline" message="No payments received yet." />
       ) : (
-        receipts.map((p, i) => <PaymentItem key={p.id} payment={p} last={i === receipts.length - 1} onPress={() => onOpenPayment(p)} />)
+        <>
+          {receipts.map((p, i) => (
+            <PaymentItem key={p.id} payment={p} last={i === receipts.length - 1} onPress={() => onOpenPayment(p)} />
+          ))}
+          <Pressable onPress={onSeeAllPayments} style={({ pressed }) => [styles.footer, pressed && styles.pressed]} accessibilityRole="button">
+            <Text style={styles.footerText}>See all payments</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.primary} />
+          </Pressable>
+        </>
       )}
     </View>
   );

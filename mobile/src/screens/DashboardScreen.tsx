@@ -119,6 +119,7 @@ export function DashboardScreen({ navigation }: TabScreenProps<'Dashboard'>) {
                 : navigation.navigate('EditPayment', { id: p.id })
             }
             onSeeAllSales={() => navigation.navigate('Transactions')}
+            onSeeAllPayments={() => navigation.navigate('Payments')}
             onAddSale={() => navigation.navigate('AddSale')}
           />
         </>

@@ -44,7 +44,7 @@ export function TransactionsScreen({ navigation }: TabScreenProps<'Transactions'
         icon="search-outline"
         value={search}
         onChangeText={setSearch}
-        placeholder="Search customer name or phone"
+        placeholder="Search name, phone or amount"
         returnKeyType="search"
         clearButtonMode="while-editing"
       />

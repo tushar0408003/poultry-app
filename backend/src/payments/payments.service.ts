@@ -3,7 +3,7 @@ import { oldDuesLeftPaise } from '../customers/customer.mapper';
 import { ClientSession, QueryFilter, Types } from 'mongoose';
 import { BusinessClock } from '../common/business-clock.service';
 import { addDays, formatDateOnly, parseDateOnly } from '../common/dates';
-import { formatInr, paiseToRupees, rupeesToPaise } from '../common/money';
+import { formatInr, paiseToRupees, rupeesToPaise, searchAmount } from '../common/money';
 import { paginated, Paginated, PaginationQueryDto } from '../common/pagination.dto';
 import { CustomersRepository } from '../customers/customers.repository';
 import { TransactionService } from '../database/transaction.service';
@@ -287,6 +287,13 @@ export class PaymentsService {
     const filter: QueryFilter<Payment> = {};
     if (query.customerId) filter.customerId = new Types.ObjectId(query.customerId);
     if (query.paymentMode) filter.paymentMode = query.paymentMode;
+    if (query.search?.trim()) {
+      // Same as the sales search: customer name/phone, or the payment's amount.
+      // shortcut: matches each stored part, so a lump sum split across sales is found by its parts' amounts, not its total.
+      const ids = await this.customers.findIdsBySearch(query.search);
+      const amount = searchAmount(query.search);
+      filter.$or = [{ customerId: { $in: ids } }, ...(amount === null ? [] : [{ amount }])];
+    }
     if (query.date) {
       const day = parseDateOnly(query.date);
       filter.paymentDate = { $gte: day, $lt: addDays(day, 1) };

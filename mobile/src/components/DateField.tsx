@@ -15,6 +15,7 @@ export function DateField({
   compact,
   pill,
   chip,
+  placeholder = 'Any date',
 }: {
   value: string;
   onChange: (date: string) => void;
@@ -25,6 +26,8 @@ export function DateField({
   pill?: boolean;
   /** Filter chip: an empty value shows "Any date", and an x clears it (calls onChange('')). */
   chip?: boolean;
+  /** Chip label while no date is picked. */
+  placeholder?: string;
 }) {
   const [iosOpen, setIosOpen] = useState(false);
   // An empty value (chip filter with no date) opens the picker on today.
@@ -54,7 +57,7 @@ export function DateField({
     <>
       {chip ? (
         <Chip
-          label={value ? formatDateShort(value) : 'Any date'}
+          label={value ? formatDateShort(value) : placeholder}
           icon="calendar-outline"
           active={!!value}
           dropdown

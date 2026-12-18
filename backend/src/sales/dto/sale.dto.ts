@@ -87,7 +87,7 @@ export class UpdateSaleDto {
 }
 
 export class ListSalesQueryDto extends PaginationQueryDto {
-  /** Matches shop name, owner name or phone. */
+  /** Matches shop name, owner name or phone, or the sale total ("12000", "₹12,000"). */
   @IsOptional()
   @IsString()
   @MaxLength(100)

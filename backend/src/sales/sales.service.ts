@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { ClientSession, QueryFilter, Types } from 'mongoose';
 import { BusinessClock } from '../common/business-clock.service';
 import { addDays, formatDateOnly, parseDateOnly } from '../common/dates';
-import { formatInr, PAISE_PER_RUPEE } from '../common/money';
+import { formatInr, PAISE_PER_RUPEE, searchAmount } from '../common/money';
 import { paginated, Paginated } from '../common/pagination.dto';
 import { CustomersRepository } from '../customers/customers.repository';
 import { TransactionService } from '../database/transaction.service';
@@ -87,10 +87,10 @@ export class SalesService {
 
     if (query.customerId) filter.customerId = new Types.ObjectId(query.customerId);
     if (query.search?.trim()) {
+      // Name/phone match, or the sale's total when the search reads as an amount; ANDed with customerId above.
       const ids = await this.customers.findIdsBySearch(query.search);
-      filter.customerId = query.customerId
-        ? { $in: ids.filter((i) => i.equals(query.customerId!)) }
-        : { $in: ids };
+      const amount = searchAmount(query.search);
+      filter.$or = [{ customerId: { $in: ids } }, ...(amount === null ? [] : [{ totalAmount: amount }])];
     }
 
     if (query.date) {

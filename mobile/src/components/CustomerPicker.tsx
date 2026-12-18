@@ -94,7 +94,7 @@ export function CustomerPicker({
         </Pressable>
       )}
 
-      <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
+      <Modal visible={open} animationType="fade" onRequestClose={() => setOpen(false)}>
         <SafeAreaView style={styles.modal}>
           <View style={styles.header}>
             <Text style={styles.headerTitle}>Select customer</Text>

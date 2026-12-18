@@ -234,6 +234,14 @@ export interface SalesQuery {
   status?: PaymentStatus;
 }
 
+export interface PaymentsQuery {
+  search?: string;
+  customerId?: string;
+  paymentMode?: PaymentMode;
+  from?: string;
+  to?: string;
+}
+
 export interface PaymentInput {
   amount: number;
   paymentMode: PaymentMode;

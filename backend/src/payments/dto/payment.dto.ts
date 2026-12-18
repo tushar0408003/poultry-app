@@ -44,6 +44,12 @@ export class AllocatePaymentDto extends PaymentFieldsDto {
 }
 
 export class ListPaymentsQueryDto extends PaginationQueryDto {
+  /** Matches shop name, owner name or phone, or the amount ("12000", "₹12,000"). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+
   @IsOptional()
   @IsMongoId()
   customerId?: string;
