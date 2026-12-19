@@ -1,3 +1,4 @@
+import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useIsFocused } from '@react-navigation/native';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, RefreshControl, ScrollView, ScrollViewInstance, StyleSheet, TextInput, View } from 'react-native';
@@ -12,8 +13,15 @@ const RevealContext = createContext<() => void>(() => {});
 /** Scrolls the focused input above the keyboard. Called by `Input` on focus; a no-op outside `Screen`. */
 export const useRevealFocusedInput = () => useContext(RevealContext);
 
-/** Bottom padding for lists that don't use `Screen`: clears the phone's nav bar and the raised + tab button. */
-export const useListBottomPadding = () => spacing.xxl * 2 + useSafeAreaInsets().bottom;
+/** The phone's bottom nav-bar inset, or 0 inside a tab screen, whose tab bar already sits above the nav bar. */
+function useBottomInset() {
+  const inTabs = useContext(BottomTabBarHeightContext) !== undefined;
+  const { bottom } = useSafeAreaInsets();
+  return inTabs ? 0 : bottom;
+}
+
+/** Bottom padding for lists that don't use `Screen`: clears the phone's nav bar and a floating button. */
+export const useListBottomPadding = () => spacing.xxl * 2 + useBottomInset();
 
 /**
  * Scrollable screen body with optional pull-to-refresh and keyboard handling.
@@ -32,7 +40,7 @@ export function Screen({
   /** Pinned below the scrolling content and kept above the keyboard (e.g. a Save button). */
   footer?: ReactNode;
 }) {
-  const { bottom } = useSafeAreaInsets();
+  const bottom = useBottomInset();
   const isFocused = useIsFocused();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const scrollY = useRef(0);
@@ -98,7 +106,8 @@ export function Screen({
         </ScrollView>
         {footer ? (
           <View
-            style={[styles.footer, { paddingBottom: spacing.md + bottomSpace }]}
+            // Above a tab bar (no inset, no keyboard) the bar's own top padding already separates them.
+            style={[styles.footer, { paddingBottom: bottomSpace ? spacing.md + bottomSpace : spacing.xs }]}
             onLayout={(e) => {
               footerHeight.current = e.nativeEvent.layout.height - bottomSpace;
             }}

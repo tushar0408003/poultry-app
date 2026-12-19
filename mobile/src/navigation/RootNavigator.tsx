@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
-import { createStackNavigator } from '@react-navigation/stack';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthContext';
@@ -29,10 +29,8 @@ import { TransactionsScreen } from '../screens/TransactionsScreen';
 import { colors } from '../theme';
 import type { RootStackParamList, TabParamList } from './types';
 
-// One cross-dissolve timing for stack pushes and tab switches; the library defaults (~150ms) barely show on Android.
-const fade = { animation: 'timing', config: { duration: 300 } } as const;
-
-const Stack = createStackNavigator<RootStackParamList>();
+// Native stack: push/pop transitions run on the UI thread, not JS, so they stay smooth while screens load.
+const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
 
 const TAB_ICONS: Record<keyof TabParamList, keyof typeof Ionicons.glyphMap> = {
@@ -58,8 +56,10 @@ function MainTabs() {
         tabBarStyle: { height: 54 + bottom, paddingBottom: bottom, paddingTop: 8 },
         headerTitleStyle: { fontSize: 18, fontWeight: '700' },
         headerShadowVisible: false,
-        animation: 'fade',
-        transitionSpec: fade,
+        // Instant switch: a cross-fade shows both tabs at once (a ghost image) and feels like lag.
+        animation: 'none',
+        // Hidden tabs stay mounted; freezing them stops background re-renders while another tab is in use.
+        freezeOnBlur: true,
         tabBarIcon: ({ color, focused }) => (
           <Ionicons
             name={focused ? TAB_ICONS[route.name] : (`${TAB_ICONS[route.name]}-outline` as keyof typeof Ionicons.glyphMap)}
@@ -86,7 +86,7 @@ export function RootNavigator() {
 
   return (
     <NavigationContainer theme={theme}>
-      <Stack.Navigator screenOptions={{ animation: 'fade', transitionSpec: { open: fade, close: fade }, headerShadowVisible: false, headerTitleStyle: { fontWeight: '700' } }}>
+      <Stack.Navigator screenOptions={{ animation: 'fade', headerShadowVisible: false, headerTitleStyle: { fontWeight: '700' } }}>
         {status === 'signedOut' ? (
           <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
         ) : (

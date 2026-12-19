@@ -1,4 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsFocused } from '@react-navigation/native';
 import { customersApi, dashboardApi, paymentsApi, purchasesApi, reportsApi, salesApi, suppliersApi } from './endpoints';
 import type {
   CustomerInput,
@@ -32,7 +33,8 @@ export const queryKeys = {
 
 /**
  * Any sale/payment/customer change affects totals on almost every screen, so
- * every mutation simply invalidates all cached queries (only visible ones refetch).
+ * every mutation simply invalidates all cached queries. Queries only subscribe while their
+ * screen is focused (tabs stay mounted), so only the visible screen refetches; others refetch on return.
  */
 function useInvalidateAll() {
   const client = useQueryClient();
@@ -42,30 +44,30 @@ function useInvalidateAll() {
 // ---------- queries ----------
 
 export const useDashboard = (date: string) =>
-  useQuery({ queryKey: queryKeys.dashboard(date), queryFn: () => dashboardApi.summary(date), placeholderData: keepPreviousData });
+  useQuery({ subscribed: useIsFocused(), queryKey: queryKeys.dashboard(date), queryFn: () => dashboardApi.summary(date), placeholderData: keepPreviousData });
 
 export const useSalesInfinite = (query: Omit<SalesQuery, 'page'>) =>
-  useInfiniteQuery({
+  useInfiniteQuery({ subscribed: useIsFocused(),
     queryKey: queryKeys.sales(query),
     queryFn: ({ pageParam }) => salesApi.list({ ...query, page: pageParam, limit: 20 }),
     initialPageParam: 1,
     getNextPageParam: (last) => (last.hasMore ? last.page + 1 : undefined),
   });
 
-export const useSale = (id: string) => useQuery({ queryKey: queryKeys.sale(id), queryFn: () => salesApi.get(id) });
+export const useSale = (id: string) => useQuery({ subscribed: useIsFocused(), queryKey: queryKeys.sale(id), queryFn: () => salesApi.get(id) });
 
 export const useCustomers = (search?: string) =>
-  useQuery({
+  useQuery({ subscribed: useIsFocused(),
     queryKey: queryKeys.customers(search),
     queryFn: () => customersApi.list(search),
     placeholderData: keepPreviousData,
   });
 
 export const useCustomer = (id: string) =>
-  useQuery({ queryKey: queryKeys.customer(id), queryFn: () => customersApi.get(id), enabled: !!id });
+  useQuery({ subscribed: useIsFocused(), queryKey: queryKeys.customer(id), queryFn: () => customersApi.get(id), enabled: !!id });
 
 export const useCustomerPayments = (id: string) =>
-  useInfiniteQuery({
+  useInfiniteQuery({ subscribed: useIsFocused(),
     queryKey: queryKeys.customerPayments(id),
     queryFn: ({ pageParam }) => paymentsApi.byCustomer(id, pageParam),
     initialPageParam: 1,
@@ -73,7 +75,7 @@ export const useCustomerPayments = (id: string) =>
   });
 
 export const useAllPayments = (query: PaymentsQuery) =>
-  useInfiniteQuery({
+  useInfiniteQuery({ subscribed: useIsFocused(),
     queryKey: queryKeys.payments(query),
     queryFn: ({ pageParam }) => paymentsApi.list(query, pageParam),
     initialPageParam: 1,
@@ -81,20 +83,20 @@ export const useAllPayments = (query: PaymentsQuery) =>
   });
 
 export const useCustomerLedger = (id: string) =>
-  useQuery({ queryKey: queryKeys.customerLedger(id), queryFn: () => customersApi.ledger(id) });
+  useQuery({ subscribed: useIsFocused(), queryKey: queryKeys.customerLedger(id), queryFn: () => customersApi.ledger(id) });
 
 export const useSuppliers =(search?: string) =>
-  useQuery({
+  useQuery({ subscribed: useIsFocused(),
     queryKey: queryKeys.suppliers(search),
     queryFn: () => suppliersApi.list(search),
     placeholderData: keepPreviousData,
   });
 
 export const useSupplier = (id: string) =>
-  useQuery({ queryKey: queryKeys.supplier(id), queryFn: () => suppliersApi.get(id), enabled: !!id });
+  useQuery({ subscribed: useIsFocused(), queryKey: queryKeys.supplier(id), queryFn: () => suppliersApi.get(id), enabled: !!id });
 
 export const useSupplierPurchases = (supplierId: string) =>
-  useInfiniteQuery({
+  useInfiniteQuery({ subscribed: useIsFocused(),
     queryKey: queryKeys.supplierPurchases(supplierId),
     queryFn: ({ pageParam }) => purchasesApi.bySupplier(supplierId, pageParam),
     initialPageParam: 1,
@@ -102,16 +104,16 @@ export const useSupplierPurchases = (supplierId: string) =>
   });
 
 export const usePurchase = (id: string) =>
-  useQuery({ queryKey: queryKeys.purchase(id), queryFn: () => purchasesApi.get(id), enabled: !!id });
+  useQuery({ subscribed: useIsFocused(), queryKey: queryKeys.purchase(id), queryFn: () => purchasesApi.get(id), enabled: !!id });
 
 export const useSupplierPayments = (supplierId: string) =>
-  useQuery({ queryKey: queryKeys.supplierPayments(supplierId), queryFn: () => suppliersApi.payments(supplierId) });
+  useQuery({ subscribed: useIsFocused(), queryKey: queryKeys.supplierPayments(supplierId), queryFn: () => suppliersApi.payments(supplierId) });
 
 export const useSupplierLedger = (supplierId: string) =>
-  useQuery({ queryKey: queryKeys.supplierLedger(supplierId), queryFn: () => suppliersApi.ledger(supplierId) });
+  useQuery({ subscribed: useIsFocused(), queryKey: queryKeys.supplierLedger(supplierId), queryFn: () => suppliersApi.ledger(supplierId) });
 
 export const useReport = (kind: ReportKind, params: { date?: string; from?: string; to?: string }) =>
-  useQuery({
+  useQuery({ subscribed: useIsFocused(),
     queryKey: queryKeys.report(kind, params),
     queryFn: () => reportsApi.get(kind, params),
     placeholderData: keepPreviousData,
@@ -148,7 +150,7 @@ export function useAllocatePayment(customerId: string) {
 }
 
 export const usePaymentReceipt = (id: string) =>
-  useQuery({ queryKey: ['paymentReceipt', id] as const, queryFn: () => paymentsApi.receipt(id) });
+  useQuery({ subscribed: useIsFocused(), queryKey: ['paymentReceipt', id] as const, queryFn: () => paymentsApi.receipt(id) });
 
 export function useUpdatePayment(id: string) {
   const invalidate = useInvalidateAll();
