@@ -1,12 +1,13 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useLayoutEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useListBottomPadding } from '../components/Screen';
 import { errorMessage } from '../api/client';
 import { useCustomers } from '../api/hooks';
 import { SuppliersList } from '../components/SuppliersList';
-import { Avatar, EmptyState, ErrorState, IconButton, Input, Loading, Segmented } from '../components/ui';
+import { Avatar, EmptyState, ErrorState, Input, Loading, Segmented } from '../components/ui';
 import type { TabScreenProps } from '../navigation/types';
-import { colors, font, spacing } from '../theme';
+import { colors, font, radius, spacing } from '../theme';
 import { daysAgo } from '../utils/dates';
 import { formatINR } from '../utils/money';
 import { useDebounced } from '../utils/useDebounced';
@@ -20,19 +21,10 @@ export function CustomersScreen({ navigation, route }: TabScreenProps<'Customers
   const section: Section = route.params?.section ?? 'customers';
   const setSection = (s: Section) => navigation.setParams({ section: s });
 
+  const isSuppliers = section === 'suppliers';
   useLayoutEffect(() => {
-    const isSuppliers = section === 'suppliers';
-    navigation.setOptions({
-      title: isSuppliers ? 'Suppliers' : 'Customers',
-      headerRight: () => (
-        <IconButton
-          icon="person-add-outline"
-          label={isSuppliers ? 'Add supplier' : 'Add customer'}
-          onPress={() => (isSuppliers ? navigation.navigate('SupplierForm', {}) : navigation.navigate('CustomerForm', {}))}
-        />
-      ),
-    });
-  }, [navigation, section]);
+    navigation.setOptions({ title: isSuppliers ? 'Suppliers' : 'Customers' });
+  }, [navigation, isSuppliers]);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -51,6 +43,15 @@ export function CustomersScreen({ navigation, route }: TabScreenProps<'Customers
       ) : (
         <SuppliersList onOpen={(id) => navigation.navigate('SupplierDetail', { id })} />
       )}
+      {/* Floating add button; 48 tall + 16 margin fits inside the lists' bottom padding, so the last row stays reachable. */}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => (isSuppliers ? navigation.navigate('SupplierForm', {}) : navigation.navigate('CustomerForm', {}))}
+        style={({ pressed }) => [styles.fab, pressed && { opacity: 0.85 }]}
+      >
+        <Ionicons name="person-add" size={20} color={colors.primaryText} />
+        <Text style={styles.fabText}>{isSuppliers ? 'Add supplier' : 'Add customer'}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -128,4 +129,22 @@ const styles = StyleSheet.create({
   name: { fontSize: font.body + 1, fontWeight: '700', color: colors.text },
   sub: { fontSize: font.small, color: colors.textMuted, marginTop: 2 },
   due: { fontSize: font.body + 1, fontWeight: '700', color: colors.due },
+  fab: {
+    position: 'absolute',
+    right: spacing.lg,
+    bottom: spacing.lg,
+    height: 48,
+    paddingHorizontal: spacing.lg + 2,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+  },
+  fabText: { color: colors.primaryText, fontSize: font.body, fontWeight: '700' },
 });
