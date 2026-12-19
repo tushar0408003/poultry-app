@@ -103,7 +103,7 @@ function SaleItem({ sale, last, onPress }: { sale: Sale; last: boolean; onPress:
   const name = sale.customer?.ownerName ?? 'Unknown customer';
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.item, !last && styles.divider, pressed && styles.pressed]}>
-      <Avatar name={name} size={42} />
+      <Avatar name={name} size={38} />
       <View style={styles.middle}>
         <Text style={styles.title} numberOfLines={1}>
           {name}
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
   item: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, paddingHorizontal: spacing.lg, gap: spacing.md },
   divider: { borderBottomWidth: 1, borderBottomColor: colors.border },
   pressed: { backgroundColor: colors.surface },
-  avatar: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   middle: { flex: 1 },
   title: { fontSize: font.body, fontWeight: '700', color: colors.text },
   sub: { fontSize: font.small, color: colors.textMuted, marginTop: 2 },

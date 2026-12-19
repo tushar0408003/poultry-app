@@ -55,21 +55,21 @@ function MainTabs() {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarShowLabel: false,
-        tabBarStyle: { height: 60 + bottom, paddingBottom: bottom, paddingTop: 10 },
-        headerTitleStyle: { fontSize: 20, fontWeight: '700' },
+        tabBarStyle: { height: 54 + bottom, paddingBottom: bottom, paddingTop: 8 },
+        headerTitleStyle: { fontSize: 18, fontWeight: '700' },
         headerShadowVisible: false,
         animation: 'fade',
         transitionSpec: fade,
         tabBarIcon: ({ color, focused }) => (
           <Ionicons
             name={focused ? TAB_ICONS[route.name] : (`${TAB_ICONS[route.name]}-outline` as keyof typeof Ionicons.glyphMap)}
-            size={26}
+            size={24}
             color={color}
           />
         ),
       })}
     >
-      <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'Khata', tabBarLabel: 'Home', headerTitleAlign: 'left', headerTitleStyle: { fontSize: 24, fontWeight: '800' } }} />
+      <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'Khata', tabBarLabel: 'Home', headerTitleAlign: 'left', headerTitleStyle: { fontSize: 22, fontWeight: '800' } }} />
       <Tab.Screen name="Customers" component={CustomersScreen} />
       <Tab.Screen name="AddSale" component={AddSaleScreen} options={{ title: 'Add Sale' }} />
       <Tab.Screen name="Transactions" component={TransactionsScreen} options={{ title: 'Sales' }} />

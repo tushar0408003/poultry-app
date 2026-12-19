@@ -422,6 +422,18 @@ describe('Supplier ledger (e2e)', () => {
     });
   });
 
+  describe('a payment never changes the date of the sale it pays', () => {
+    it('keeps saleDate for lump-sum and per-sale payments dated later', async () => {
+      const shop = (await post('/customers', { ownerName: 'Date check', outstanding: 0 }).expect(201)).body.id;
+      const sale = (await post('/sales', { customerId: shop, saleDate: '2026-12-15', weight: 5, totalAmount: 1000 }).expect(201)).body.id;
+      await post('/payments/allocate', { customerId: shop, amount: 300, paymentMode: 'CASH', paymentDate: '2026-12-17' }).expect(201);
+      await post('/payments', { saleId: sale, amount: 200, paymentMode: 'ONLINE', paymentDate: '2026-12-18' }).expect(201);
+      const after = (await get(`/sales/${sale}`).expect(200)).body;
+      expect(after.saleDate).toBe('2026-12-15');
+      expect((await get('/sales?date=2026-12-15').expect(200)).body.items.map((s: { id: string }) => s.id)).toContain(sale);
+    });
+  });
+
   describe('concurrency', () => {
     it.runIf(/replicaSet=/.test(TEST_URI))('parallel payments never overpay a sale', async () => {
       const id = (await post('/sales', { customerId: shopA, saleDate: '2026-10-20', weight: 30, totalAmount: 3000 }).expect(201)).body.id;

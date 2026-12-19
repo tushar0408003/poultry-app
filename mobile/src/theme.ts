@@ -28,18 +28,19 @@ export const colors = {
 /** Khata brand colours (teal), used on the login and lock screens (the rest of the app keeps `colors`). */
 export const brand = { main: '#0F766E', cream: '#FFF4E0' } as const;
 
-export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
+// Sized for a 360dp-wide phone (Galaxy S24 base: 360x780dp); larger phones just get more room.
+export const spacing = { xs: 4, sm: 8, md: 12, lg: 14, xl: 20, xxl: 28 } as const;
 
 export const radius = { sm: 8, md: 12, lg: 16, pill: 999 } as const;
 
 export const font = {
-  small: 13,
-  body: 16,
-  label: 15,
-  title: 20,
-  heading: 24,
-  big: 28,
+  small: 12,
+  body: 14,
+  label: 13,
+  title: 18,
+  heading: 20,
+  big: 24,
 } as const;
 
 /** Minimum touch target for large, easy buttons. */
-export const touch = { minHeight: 52 } as const;
+export const touch = { minHeight: 46 } as const; // stays above the 44dp tap-target minimum

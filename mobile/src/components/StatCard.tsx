@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
   hero: { backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.lg + 4, gap: spacing.md },
   heroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   heroLabel: { fontSize: font.label, fontWeight: '600', color: colors.textMuted },
-  heroValue: { fontSize: 38, fontWeight: '800', letterSpacing: -0.5, marginTop: 2 },
+  heroValue: { fontSize: 32, fontWeight: '800', letterSpacing: -0.5, marginTop: 2 },
   strip: { flexDirection: 'row', backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg },
   stripCell: { flex: 1, padding: spacing.md + 2, gap: 2 },
   stripDivider: { borderRightWidth: 1, borderRightColor: colors.border },
