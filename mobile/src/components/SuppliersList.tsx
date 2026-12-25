@@ -3,7 +3,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useListBottomPadding } from './Screen';
 import { errorMessage } from '../api/client';
 import { useSuppliers } from '../api/hooks';
-import { colors, font, spacing } from '../theme';
+import { colors, font, gutter, spacing } from '../theme';
 import { formatINR, formatKg } from '../utils/money';
 import { useDebounced } from '../utils/useDebounced';
 import { Avatar, EmptyState, ErrorState, Input, Loading } from './ui';
@@ -70,9 +70,9 @@ export function SuppliersList({ onOpen }: { onOpen: (id: string) => void }) {
 }
 
 const styles = StyleSheet.create({
-  header: { padding: spacing.lg, gap: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },
+  header: { padding: spacing.lg, paddingHorizontal: gutter, gap: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },
   summary: { color: colors.textMuted, fontSize: font.small },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.border },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.lg, paddingHorizontal: gutter, borderBottomWidth: 1, borderBottomColor: colors.border },
   name: { fontSize: font.body + 1, fontWeight: '700', color: colors.text },
   sub: { fontSize: font.small, color: colors.textMuted, marginTop: 2 },
   due: { fontSize: font.body + 1, fontWeight: '700', color: colors.due },

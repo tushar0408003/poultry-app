@@ -64,7 +64,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {toast && (
         // Just under the header: at the bottom it covered Save buttons and the + tab.
         <Animated.View
-          style={[styles.toast, { top: top + 64, opacity }, toast.tone === 'error' && { backgroundColor: colors.danger }]}
+          style={[styles.toast, { top: top + 64, opacity, transform: [{ translateY: opacity.interpolate({ inputRange: [0, 1], outputRange: [-16, 0] }) }] }, toast.tone === 'error' && { backgroundColor: colors.danger }]}
           accessibilityLiveRegion="polite"
           accessibilityRole="alert"
         >

@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorMessage } from '../api/client';
 import { useCreateCustomer, useCustomers } from '../api/hooks';
 import type { CustomerSummary } from '../api/types';
-import { colors, font, radius, spacing, touch } from '../theme';
+import { colors, font, gutter, radius, spacing, touch } from '../theme';
 import { formatINR, toPaise } from '../utils/money';
 import { useDebounced } from '../utils/useDebounced';
 import { Avatar, Banner, Button, Chip, Field, IconButton, Input } from './ui';
@@ -94,7 +94,7 @@ export function CustomerPicker({
         </Pressable>
       )}
 
-      <Modal visible={open} animationType="fade" onRequestClose={() => setOpen(false)}>
+      <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
         <SafeAreaView style={styles.modal}>
           <View style={styles.header}>
             <Text style={styles.headerTitle}>Select customer</Text>
@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
   },
   boxText: { flex: 1, fontSize: font.body + 1, color: colors.text, marginLeft: spacing.sm, fontWeight: '600' },
   enterHint: { fontSize: font.small, color: colors.textMuted, marginTop: spacing.xs },
-  modal: { flex: 1, backgroundColor: colors.background, padding: spacing.lg },
+  modal: { flex: 1, backgroundColor: colors.background, padding: spacing.lg, paddingHorizontal: gutter },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.md },
   headerTitle: { fontSize: font.title, fontWeight: '700', color: colors.text },
   addRow: {

@@ -3,7 +3,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Platform } from 'react-native';
 import { useAuth } from '../auth/AuthContext';
 import { Loading } from '../components/ui';
 import { AddPaymentScreen } from '../screens/AddPaymentScreen';
@@ -27,6 +27,7 @@ import { SupplierDetailScreen } from '../screens/SupplierDetailScreen';
 import { SupplierFormScreen } from '../screens/SupplierFormScreen';
 import { TransactionsScreen } from '../screens/TransactionsScreen';
 import { colors } from '../theme';
+import { GlassTabBar } from './GlassTabBar';
 import type { RootStackParamList, TabParamList } from './types';
 
 // Native stack: push/pop transitions run on the UI thread, not JS, so they stay smooth while screens load.
@@ -42,21 +43,16 @@ const TAB_ICONS: Record<keyof TabParamList, keyof typeof Ionicons.glyphMap> = {
 };
 
 function MainTabs() {
-  // A fixed tabBar height drops the system nav-bar inset, so add it back.
-  const { bottom } = useSafeAreaInsets();
   const queryClient = useQueryClient();
   return (
     <Tab.Navigator
+      tabBar={(props) => <GlassTabBar {...props} />}
       // Switching tabs refetches what's on screen, so totals entered elsewhere (or on another phone) show up.
       screenListeners={{ focus: () => void queryClient.invalidateQueries() }}
       screenOptions={({ route }) => ({
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMuted,
-        tabBarShowLabel: false,
-        tabBarStyle: { height: 54 + bottom, paddingBottom: bottom, paddingTop: 8 },
         headerTitleStyle: { fontSize: 18, fontWeight: '700' },
         headerShadowVisible: false,
-        // Instant switch: a cross-fade shows both tabs at once (a ghost image) and feels like lag.
+        // Only the tab bar highlight moves: a cross-fade shows both tabs at once (a ghost image) and feels like lag.
         animation: 'none',
         // Hidden tabs stay mounted; freezing them stops background re-renders while another tab is in use.
         freezeOnBlur: true,
@@ -86,12 +82,21 @@ export function RootNavigator() {
 
   return (
     <NavigationContainer theme={theme}>
-      <Stack.Navigator screenOptions={{ animation: 'fade', headerShadowVisible: false, headerTitleStyle: { fontWeight: '700' } }}>
+      <Stack.Navigator
+        screenOptions={{
+          // iPhone's own push, with swipe-back; the matching slide on Android.
+          animation: Platform.OS === 'ios' ? 'default' : 'slide_from_right',
+          // Otherwise iPhone labels the back button with the previous route's name, "Main".
+          headerBackButtonDisplayMode: 'minimal',
+          headerShadowVisible: false,
+          headerTitleStyle: { fontWeight: '700' },
+        }}
+      >
         {status === 'signedOut' ? (
-          <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false, animation: 'fade' }} />
         ) : (
           <>
-            <Stack.Screen name="Main" component={MainTabs} options={{ headerShown: false }} />
+            <Stack.Screen name="Main" component={MainTabs} options={{ headerShown: false, animation: 'fade' }} />
             <Stack.Screen name="SaleDetail" component={SaleDetailScreen} options={{ title: 'Sale details' }} />
             <Stack.Screen name="EditSale" component={EditSaleScreen} options={{ title: 'Edit sale' }} />
             <Stack.Screen name="AddPayment" component={AddPaymentScreen} options={{ title: 'Add payment' }} />

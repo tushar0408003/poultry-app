@@ -8,7 +8,7 @@ import { useListBottomPadding } from '../components/Screen';
 import { HeroStat } from '../components/StatCard';
 import { EmptyState, ErrorState, Loading, Row, SectionTitle } from '../components/ui';
 import type { RootScreenProps } from '../navigation/types';
-import { colors, font, radius, spacing } from '../theme';
+import { colors, font, gutter, radius, spacing } from '../theme';
 import { formatDate } from '../utils/dates';
 import { formatINR, formatKg } from '../utils/money';
 import { usePullToRefresh } from '../utils/usePullToRefresh';
@@ -95,7 +95,7 @@ function BalanceSheet({
   return (
     <FlatList
       style={styles.list}
-      contentContainerStyle={{ padding: spacing.lg, paddingBottom: bottomPadding }}
+      contentContainerStyle={{ padding: spacing.lg, paddingHorizontal: gutter, paddingBottom: bottomPadding }}
       {...pull}
       data={hasEntries ? data.entries : []}
       keyExtractor={(e) => e.id}

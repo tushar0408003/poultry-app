@@ -9,7 +9,7 @@ import { DateField } from '../components/DateField';
 import { SaleRow } from '../components/ledger';
 import { Chip, EmptyState, ErrorState, Input, Loading } from '../components/ui';
 import type { TabScreenProps } from '../navigation/types';
-import { colors, font, spacing } from '../theme';
+import { colors, font, gutter, spacing } from '../theme';
 import { useDebounced } from '../utils/useDebounced';
 import { usePullToRefresh } from '../utils/usePullToRefresh';
 
@@ -99,6 +99,6 @@ export function TransactionsScreen({ navigation }: TabScreenProps<'Transactions'
 }
 
 const styles = StyleSheet.create({
-  filters: { padding: spacing.lg, gap: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },
+  filters: { padding: spacing.lg, paddingHorizontal: gutter, gap: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },
   count: { color: colors.textMuted, fontSize: font.small },
 });

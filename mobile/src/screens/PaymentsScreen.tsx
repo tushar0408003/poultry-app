@@ -16,7 +16,7 @@ import { PaymentRow } from "../components/ledger";
 import { useListBottomPadding } from "../components/Screen";
 import { Chip, EmptyState, ErrorState, Input, Loading } from "../components/ui";
 import type { RootScreenProps } from "../navigation/types";
-import { colors, font, spacing } from "../theme";
+import { colors, font, gutter, spacing } from "../theme";
 import { mergeReceipts } from "../utils/receipts";
 import { useDebounced } from "../utils/useDebounced";
 import { usePullToRefresh } from "../utils/usePullToRefresh";
@@ -129,7 +129,7 @@ export function PaymentsScreen({ navigation }: RootScreenProps<"Payments">) {
       ListHeaderComponent={header}
       contentContainerStyle={{ paddingBottom: listBottom }}
       renderItem={({ item: p }) => (
-        <View style={{ paddingHorizontal: spacing.lg }}>
+        <View style={{ paddingHorizontal: gutter }}>
           <PaymentRow
             payment={p}
             showCustomer
@@ -174,6 +174,7 @@ export function PaymentsScreen({ navigation }: RootScreenProps<"Payments">) {
 const styles = StyleSheet.create({
   filters: {
     padding: spacing.lg,
+    paddingHorizontal: gutter,
     gap: spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,

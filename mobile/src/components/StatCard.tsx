@@ -97,7 +97,7 @@ export function StatStrip({ items }: { items: StripItem[] }) {
             {it.value}
           </Text>
           {it.footnote ? (
-            <Text style={styles.footnote} numberOfLines={1}>
+            <Text style={styles.footnote} numberOfLines={2}>
               {it.footnote}
             </Text>
           ) : null}

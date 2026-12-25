@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 export const colors = {
   background: '#FFFFFF',
   surface: '#F6F7F9',
@@ -30,6 +32,9 @@ export const brand = { main: '#0F766E', cream: '#FFF4E0' } as const;
 
 // Sized for a 360dp-wide phone (Galaxy S24 base: 360x780dp); larger phones just get more room.
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 14, xl: 20, xxl: 28 } as const;
+
+/** Space between the content and the screen's side edges. iPhones are wider, so boxes need more to not look stretched. */
+export const gutter = Platform.OS === 'ios' ? 20 : spacing.lg;
 
 export const radius = { sm: 8, md: 12, lg: 16, pill: 999 } as const;
 

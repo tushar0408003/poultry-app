@@ -33,6 +33,14 @@ export function addMonthsString(s: string, months: number): string {
   return toDateString(d);
 }
 
+/** Days of the month containing `s`, led by nulls so the 1st falls under its weekday (weeks start on Sunday). */
+export function monthGrid(s: string): (string | null)[] {
+  const [y, m] = s.split('-').map(Number);
+  const blanks = new Date(y, m - 1, 1, 12).getDay();
+  const days = new Date(y, m, 0, 12).getDate();
+  return [...Array<null>(blanks).fill(null), ...Array.from({ length: days }, (_, i) => `${y}-${pad(m)}-${pad(i + 1)}`)];
+}
+
 /** "3 Nov 2026" */
 export function formatDate(s: string): string {
   const d = fromDateString(s);

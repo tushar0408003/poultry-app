@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Payment, PaymentStatus, Sale } from '../api/types';
-import { colors, font, radius, spacing } from '../theme';
+import { colors, font, gutter, radius, spacing } from '../theme';
 import { formatDateShort } from '../utils/dates';
 import { formatINR, formatKg, paiseToINR, saleDuePaise, salePaidPaise } from '../utils/money';
 
@@ -98,7 +98,7 @@ export function PaymentRow({
 const styles = StyleSheet.create({
   badge: { paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill },
   badgeText: { fontSize: font.small, fontWeight: '700' },
-  row: { paddingVertical: spacing.md, paddingHorizontal: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.background },
+  row: { paddingVertical: spacing.md, paddingHorizontal: gutter, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.background },
   rowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
   rowTitle: { fontSize: font.body + 1, fontWeight: '700', color: colors.text, flex: 1, marginRight: spacing.sm },
   amount: { fontSize: font.body + 1, fontWeight: '700', color: colors.text },

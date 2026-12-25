@@ -7,6 +7,7 @@ import { formatDateShort } from '../utils/dates';
 import { formatINR, formatKg } from '../utils/money';
 import { mergeReceipts, type Receipt } from '../utils/receipts';
 import { StatusBadge } from './ledger';
+import { SlidingThumb } from './Glass';
 import { Avatar, EmptyState } from './ui';
 
 type Tab = 'sales' | 'payments';
@@ -40,6 +41,7 @@ export function RecentActivity({
   return (
     <View style={styles.card}>
       <View style={styles.tabs}>
+        <SlidingThumb index={tab === 'sales' ? 0 : 1} count={2} inset={spacing.sm} style={styles.tabThumb} />
         <TabButton label="Sales" icon="receipt-outline" active={tab === 'sales'} onPress={() => setTab('sales')} />
         <TabButton label="Payments" icon="wallet-outline" active={tab === 'payments'} onPress={() => setTab('payments')} />
       </View>
@@ -91,7 +93,7 @@ function TabButton({
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
       onPress={onPress}
-      style={[styles.tab, active && styles.tabActive]}
+      style={styles.tab}
     >
       <Ionicons name={icon} size={18} color={active ? colors.primary : colors.textMuted} />
       <Text style={[styles.tabText, active && styles.tabTextActive]}>{label}</Text>
@@ -162,7 +164,6 @@ const styles = StyleSheet.create({
   },
   tabs: {
     flexDirection: 'row',
-    gap: spacing.sm,
     padding: spacing.sm,
     backgroundColor: colors.surface,
     borderBottomWidth: 1,
@@ -175,9 +176,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     minHeight: 44,
-    borderRadius: radius.md,
   },
-  tabActive: {
+  tabThumb: {
+    borderRadius: radius.md,
     backgroundColor: colors.background,
     shadowColor: '#101828',
     shadowOpacity: 0.08,

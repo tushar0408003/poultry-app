@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
-import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useState } from 'react';
-import { Keyboard, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, Platform, Pressable, StyleSheet, Text } from 'react-native';
 import { colors, font, radius, spacing, touch } from '../theme';
 import { formatDate, formatDateShort, fromDateString, toDateString, todayString } from '../utils/dates';
-import { Button, Chip } from './ui';
+import { CalendarDialog } from './CalendarDialog';
+import { Chip } from './ui';
 
-/** Tappable date box that opens the native date picker. Value is "YYYY-MM-DD". */
+/** Tappable date box that opens the date picker. Value is "YYYY-MM-DD". */
 export function DateField({
   value,
   onChange,
@@ -21,6 +22,7 @@ export function DateField({
   onChange: (date: string) => void;
   allowFuture?: boolean;
   minimumDate?: string;
+  /** Half-width box: the date alone, as "Today, …" would wrap. */
   compact?: boolean;
   /** Small rounded button with a short date, for a header. */
   pill?: boolean;
@@ -32,9 +34,7 @@ export function DateField({
   const [iosOpen, setIosOpen] = useState(false);
   // An empty value (chip filter with no date) opens the picker on today.
   const current = value || todayString();
-  const [iosDraft, setIosDraft] = useState(fromDateString(current));
-  const maximumDate = allowFuture ? undefined : fromDateString(todayString());
-  const minDate = minimumDate ? fromDateString(minimumDate) : undefined;
+  const maximum = allowFuture ? undefined : todayString();
 
   const open = () => {
     // A keyboard left open from a previous field would cover the picker.
@@ -43,12 +43,11 @@ export function DateField({
       DateTimePickerAndroid.open({
         value: fromDateString(current),
         mode: 'date',
-        maximumDate,
-        minimumDate: minDate,
+        maximumDate: maximum ? fromDateString(maximum) : undefined,
+        minimumDate: minimumDate ? fromDateString(minimumDate) : undefined,
         onValueChange: (_, date) => onChange(toDateString(date)),
       });
     } else {
-      setIosDraft(fromDateString(current));
       setIosOpen(true);
     }
   };
@@ -73,44 +72,23 @@ export function DateField({
         >
           <Ionicons name="calendar-outline" size={20} color={colors.primary} />
           <Text style={[styles.text, pill && styles.pillText]}>
-            {pill ? formatDateShort(value) : value === todayString() ? `Today, ${formatDate(value)}` : formatDate(value)}
+            {pill ? formatDateShort(value) : value === todayString() && !compact ? `Today, ${formatDate(value)}` : formatDate(value)}
           </Text>
           <Ionicons name="chevron-down" size={pill ? 16 : 18} color={colors.textMuted} />
         </Pressable>
       )}
 
-      {Platform.OS === 'ios' && (
-        <Modal visible={iosOpen} transparent animationType="fade" onRequestClose={() => setIosOpen(false)}>
-          {/* Tapping outside the calendar cancels. */}
-          <Pressable style={styles.overlay} onPress={() => setIosOpen(false)} accessibilityLabel="Close date picker">
-            <Pressable style={styles.sheet} onPress={() => {}}>
-              <DateTimePicker
-                value={iosDraft}
-                mode="date"
-                display="inline"
-                // The app is always light; without this, iOS dark mode draws white text on the white sheet.
-                themeVariant="light"
-                accentColor={colors.primary}
-                locale="en-IN"
-                maximumDate={maximumDate}
-                minimumDate={minDate}
-                onValueChange={(_, d) => setIosDraft(d)}
-                style={styles.calendar}
-              />
-              <View style={styles.buttons}>
-                <Button title="Cancel" variant="secondary" onPress={() => setIosOpen(false)} style={styles.flex} />
-                <Button
-                  title="Done"
-                  onPress={() => {
-                    onChange(toDateString(iosDraft));
-                    setIosOpen(false);
-                  }}
-                  style={styles.flex}
-                />
-              </View>
-            </Pressable>
-          </Pressable>
-        </Modal>
+      {iosOpen && (
+        <CalendarDialog
+          value={current}
+          min={minimumDate}
+          max={maximum}
+          onCancel={() => setIosOpen(false)}
+          onPick={(d) => {
+            onChange(d);
+            setIosOpen(false);
+          }}
+        />
       )}
     </>
   );
@@ -131,9 +109,4 @@ const styles = StyleSheet.create({
   pill: { minHeight: 44, borderRadius: radius.pill, borderWidth: 1, paddingHorizontal: spacing.md },
   pillText: { flex: 0, fontSize: font.label, marginHorizontal: 6 },
   text: { flex: 1, fontSize: font.body + 1, color: colors.text, marginLeft: spacing.sm, fontWeight: '600' },
-  overlay: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'center', padding: spacing.lg },
-  sheet: { backgroundColor: colors.background, borderRadius: radius.lg, padding: spacing.lg },
-  calendar: { alignSelf: 'stretch' },
-  buttons: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.md },
-  flex: { flex: 1 },
 });

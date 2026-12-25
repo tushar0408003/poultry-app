@@ -1,6 +1,6 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Image, StyleSheet, Text, View } from 'react-native';
+import { AppState, Image, Platform, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/ui';
 import { brand, colors, font, spacing } from '../theme';
 import { useAuth } from './AuthContext';
@@ -69,8 +69,8 @@ export function AppLock({ children }: { children: ReactNode }) {
         <View style={styles.overlay}>
           <Image source={require('../../assets/icon.png')} style={styles.logo} accessibilityIgnoresInvertColors />
           <Text style={styles.title}>Khata is locked</Text>
-          <Text style={styles.subtitle}>{failed ? 'Not recognised. Try again.' : 'Unlock with your fingerprint or phone PIN'}</Text>
-          <Button title="Unlock" icon="finger-print" onPress={() => void unlock()} style={styles.unlock} />
+          <Text style={styles.subtitle}>{failed ? 'Not recognised. Try again.' : Platform.OS === 'ios' ? 'Unlock with Face ID or your passcode' : 'Unlock with your fingerprint or phone PIN'}</Text>
+          <Button title="Unlock" icon={Platform.OS === 'ios' ? 'lock-open-outline' : 'finger-print'} onPress={() => void unlock()} style={styles.unlock} />
           <Button title="Log out" variant="secondary" onPress={() => void logout()} />
         </View>
       )}

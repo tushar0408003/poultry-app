@@ -1,13 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLayoutEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useListBottomPadding } from '../components/Screen';
+import { GlassFill } from '../components/Glass';
+import { useBottomInset, useListBottomPadding } from '../components/Screen';
 import { errorMessage } from '../api/client';
 import { useCustomers } from '../api/hooks';
 import { SuppliersList } from '../components/SuppliersList';
 import { Avatar, EmptyState, ErrorState, Input, Loading, Segmented } from '../components/ui';
 import type { TabScreenProps } from '../navigation/types';
-import { colors, font, radius, spacing } from '../theme';
+import { colors, font, gutter, spacing } from '../theme';
 import { daysAgo } from '../utils/dates';
 import { formatINR } from '../utils/money';
 import { useDebounced } from '../utils/useDebounced';
@@ -22,6 +23,7 @@ export function CustomersScreen({ navigation, route }: TabScreenProps<'Customers
   const setSection = (s: Section) => navigation.setParams({ section: s });
 
   const isSuppliers = section === 'suppliers';
+  const bottom = useBottomInset();
   useLayoutEffect(() => {
     navigation.setOptions({ title: isSuppliers ? 'Suppliers' : 'Customers' });
   }, [navigation, isSuppliers]);
@@ -43,12 +45,13 @@ export function CustomersScreen({ navigation, route }: TabScreenProps<'Customers
       ) : (
         <SuppliersList onOpen={(id) => navigation.navigate('SupplierDetail', { id })} />
       )}
-      {/* Floating add button; 48 tall + 16 margin fits inside the lists' bottom padding, so the last row stays reachable. */}
+      {/* Floating add button; 48 tall + margin fits inside the lists' bottom padding, so the last row stays reachable. */}
       <Pressable
         accessibilityRole="button"
         onPress={() => (isSuppliers ? navigation.navigate('SupplierForm', {}) : navigation.navigate('CustomerForm', {}))}
-        style={({ pressed }) => [styles.fab, pressed && { opacity: 0.85 }]}
+        style={({ pressed }) => [styles.fab, { bottom: bottom + spacing.md }, pressed && { transform: [{ scale: 0.96 }] }]}
       >
+        <GlassFill radius={24} tint={colors.primary} fallback={colors.primary} />
         <Ionicons name="person-add" size={20} color={colors.primaryText} />
         <Text style={styles.fabText}>{isSuppliers ? 'Add supplier' : 'Add customer'}</Text>
       </Pressable>
@@ -122,21 +125,19 @@ function CustomersList({ onOpen }: { onOpen: (id: string) => void }) {
 }
 
 const styles = StyleSheet.create({
-  toggle: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
-  header: { padding: spacing.lg, gap: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },
+  toggle: { paddingHorizontal: gutter, paddingTop: spacing.md },
+  header: { padding: spacing.lg, paddingHorizontal: gutter, gap: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },
   summary: { color: colors.textMuted, fontSize: font.small },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.border },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.lg, paddingHorizontal: gutter, borderBottomWidth: 1, borderBottomColor: colors.border },
   name: { fontSize: font.body + 1, fontWeight: '700', color: colors.text },
   sub: { fontSize: font.small, color: colors.textMuted, marginTop: 2 },
   due: { fontSize: font.body + 1, fontWeight: '700', color: colors.due },
   fab: {
     position: 'absolute',
-    right: spacing.lg,
-    bottom: spacing.lg,
+    right: gutter,
     height: 48,
     paddingHorizontal: spacing.lg + 2,
-    borderRadius: radius.pill,
-    backgroundColor: colors.primary,
+    borderRadius: 24,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,

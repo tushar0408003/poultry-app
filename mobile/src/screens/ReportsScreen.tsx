@@ -58,7 +58,7 @@ export function ReportsScreen() {
         <View style={styles.stepper}>
           <StepButton icon="chevron-back" label="Previous period" onPress={() => step(-1)} />
           <View style={{ flex: 1 }}>
-            <DateField value={date} onChange={setDate} compact />
+            <DateField value={date} onChange={setDate} />
           </View>
           <StepButton icon="chevron-forward" label="Next period" onPress={() => step(1)} disabled={data ? data.to >= today : true} />
         </View>

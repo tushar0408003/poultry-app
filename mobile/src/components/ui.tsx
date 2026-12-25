@@ -14,6 +14,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { colors, font, radius, spacing, touch } from '../theme';
+import { SlidingThumb } from './Glass';
 import { useRevealFocusedInput } from './Screen';
 
 // ---------- Text ----------
@@ -88,7 +89,7 @@ export function Button({
       disabled={inactive}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: palette.bg, borderColor: palette.border, opacity: inactive ? 0.55 : pressed ? 0.85 : 1 },
+        { backgroundColor: palette.bg, borderColor: palette.border, opacity: inactive ? 0.55 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
         style,
       ]}
     >
@@ -210,6 +211,7 @@ export function Segmented<T extends string>({
 }) {
   return (
     <View style={styles.segmented}>
+      <SlidingThumb index={options.findIndex((o) => o.value === value)} count={options.length} inset={4} style={styles.segmentThumb} />
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -218,7 +220,7 @@ export function Segmented<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             onPress={() => onChange(o.value)}
-            style={[styles.segment, active && styles.segmentActive]}
+            style={styles.segment}
           >
             <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{o.label}</Text>
           </Pressable>
@@ -369,8 +371,8 @@ const styles = StyleSheet.create({
   inputIcon: { marginRight: spacing.sm },
   affix: { fontSize: font.body + 2, color: colors.textMuted, marginHorizontal: spacing.xs },
   segmented: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radius.md, padding: 4 },
-  segment: { flex: 1, paddingVertical: spacing.md, alignItems: 'center', borderRadius: radius.sm },
-  segmentActive: { backgroundColor: colors.background, elevation: 1, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 2, shadowOffset: { width: 0, height: 1 } },
+  segment: { flex: 1, paddingVertical: spacing.md, alignItems: 'center' },
+  segmentThumb: { borderRadius: radius.sm, backgroundColor: colors.background, elevation: 1, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 2, shadowOffset: { width: 0, height: 1 } },
   segmentText: { fontSize: font.label, color: colors.textMuted, fontWeight: '600' },
   segmentTextActive: { color: colors.text },
   chip: {
