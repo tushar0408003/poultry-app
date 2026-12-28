@@ -1,4 +1,4 @@
-import { formatINR, formatKg, parseDecimal, receivedSplit, saleDuePaise, salePaidPaise, toGrams, toPaise } from '../money';
+import { formatINR, formatKg, parseDecimal, receivedSplit, saleDuePaise, salePaidPaise, splitOnlinePaise, toGrams, toPaise } from '../money';
 
 describe('money (client)', () => {
   it('parses decimal strings exactly', () => {
@@ -10,6 +10,14 @@ describe('money (client)', () => {
     expect(toPaise('')).toBeNull();
     expect(toPaise('-1')).toBeNull();
     expect(parseDecimal('abc', 2)).toBeNull();
+  });
+
+  it('works out the online part of a split payment', () => {
+    expect(splitOnlinePaise('1000.10', '400')).toBe(60010);
+    expect(splitOnlinePaise('1000', '1000')).toBeNull(); // all cash is not a split
+    expect(splitOnlinePaise('1000', '1200')).toBeNull();
+    expect(splitOnlinePaise('1000', '')).toBeNull();
+    expect(splitOnlinePaise('1000', '1.005')).toBeNull();
   });
 
   it('formats Indian currency', () => {

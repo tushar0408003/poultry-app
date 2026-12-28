@@ -2,25 +2,31 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { StyleSheet, Text, View } from 'react-native';
 import { z } from 'zod';
-import type { PaymentInput, PaymentMode } from '../api/types';
+import type { PaymentInput } from '../api/types';
 import { DateField } from '../components/DateField';
 import { Banner, Button, Chip, Field, Input, Segmented } from '../components/ui';
 import { colors, font, spacing } from '../theme';
 import { todayString } from '../utils/dates';
-import { paiseToINR, toPaise } from '../utils/money';
+import { paiseToINR, splitOnlinePaise, toPaise } from '../utils/money';
 
 function makeSchema(maxPaise: number, limitLabel: string) {
-  return z.object({
-    amount: z
-      .string()
-      .trim()
-      .min(1, 'Enter the amount')
-      .refine((v) => (toPaise(v) ?? 0) > 0, 'Enter a valid amount (up to 2 decimals)')
-      .refine((v) => (toPaise(v) ?? 0) <= maxPaise, `Amount cannot be more than the ${limitLabel.toLowerCase()} (${paiseToINR(maxPaise)})`),
-    paymentMode: z.enum(['CASH', 'ONLINE']),
-    paymentDate: z.string(),
-    transactionReference: z.string().trim().max(100),
-  });
+  return z
+    .object({
+      amount: z
+        .string()
+        .trim()
+        .min(1, 'Enter the amount')
+        .refine((v) => (toPaise(v) ?? 0) > 0, 'Enter a valid amount (up to 2 decimals)')
+        .refine((v) => (toPaise(v) ?? 0) <= maxPaise, `Amount cannot be more than the ${limitLabel.toLowerCase()} (${paiseToINR(maxPaise)})`),
+      paymentMode: z.enum(['CASH', 'ONLINE', 'SPLIT']),
+      cashAmount: z.string().trim(), // the cash part of a split; the rest is online
+      paymentDate: z.string(),
+      transactionReference: z.string().trim().max(100),
+    })
+    .refine((v) => v.paymentMode !== 'SPLIT' || splitOnlinePaise(v.amount, v.cashAmount) !== null, {
+      path: ['cashAmount'],
+      message: 'Must be more than 0 and less than the total',
+    });
 }
 type PaymentFormValues = z.infer<ReturnType<typeof makeSchema>>;
 
@@ -36,6 +42,7 @@ export function PaymentForm({
   maxPaise = duePaise,
   maxLabel,
   initial,
+  allowSplit,
 }: {
   duePaise: number;
   minimumDate?: string;
@@ -50,7 +57,9 @@ export function PaymentForm({
   /** Names that larger amount, e.g. "All dues". */
   maxLabel?: string;
   /** Values to start from, when editing a payment. */
-  initial?: { amount: string; paymentMode: PaymentMode; paymentDate: string; transactionReference: string };
+  initial?: Omit<PaymentFormValues, 'cashAmount'>;
+  /** Offer "Split": part cash, part online in one go. */
+  allowSplit?: boolean;
 }) {
   const canPayMore = maxPaise > duePaise && !!maxLabel;
   const {
@@ -61,19 +70,23 @@ export function PaymentForm({
     formState: { errors, isSubmitting },
   } = useForm<PaymentFormValues>({
     resolver: zodResolver(makeSchema(canPayMore ? maxPaise : duePaise, canPayMore ? maxLabel! : dueLabel)),
-    defaultValues: initial ?? { amount: '', paymentMode: 'CASH', paymentDate: todayString(), transactionReference: '' },
+    defaultValues: { amount: '', paymentMode: 'CASH', paymentDate: todayString(), transactionReference: '', cashAmount: '', ...initial },
   });
   const mode = useWatch({ control, name: 'paymentMode' });
-  const amountPaise = toPaise(useWatch({ control, name: 'amount' })) ?? 0;
+  const amount = useWatch({ control, name: 'amount' });
+  const amountPaise = toPaise(amount) ?? 0;
+  const onlinePaise = splitOnlinePaise(amount, useWatch({ control, name: 'cashAmount' }));
 
-  const submit = handleSubmit(async (v) =>
-    onSubmit({
-      amount: Number(v.amount),
-      paymentMode: v.paymentMode,
+  const submit = handleSubmit(async (v) => {
+    const common = {
       paymentDate: v.paymentDate,
       transactionReference: v.transactionReference || undefined,
-    }),
-  );
+    };
+    const online = splitOnlinePaise(v.amount, v.cashAmount);
+    return v.paymentMode === 'SPLIT'
+      ? onSubmit({ ...common, amount: Number(v.cashAmount), onlineAmount: (online ?? 0) / 100, paymentMode: 'CASH' })
+      : onSubmit({ ...common, amount: Number(v.amount), paymentMode: v.paymentMode });
+  });
 
   return (
     <View>
@@ -117,17 +130,48 @@ export function PaymentForm({
           control={control}
           name="paymentMode"
           render={({ field }) => (
-            <Segmented<PaymentMode>
+            <Segmented<PaymentFormValues['paymentMode']>
               value={field.value}
               onChange={field.onChange}
               options={[
                 { value: 'CASH', label: 'Cash' },
                 { value: 'ONLINE', label: 'Online' },
+                ...(allowSplit ? [{ value: 'SPLIT' as const, label: 'Split' }] : []),
               ]}
             />
           )}
         />
       </Field>
+
+      {mode === 'SPLIT' && (
+        <View style={styles.twoCol}>
+          <View style={styles.col}>
+            <Field label="Cash part" error={errors.cashAmount?.message}>
+              <Controller
+                control={control}
+                name="cashAmount"
+                render={({ field }) => (
+                  <Input
+                    value={field.value}
+                    onChangeText={field.onChange}
+                    onBlur={field.onBlur}
+                    keyboardType="decimal-pad"
+                    prefix="₹"
+                    placeholder="0"
+                    error={!!errors.cashAmount}
+                    accessibilityLabel="Cash part in rupees"
+                  />
+                )}
+              />
+            </Field>
+          </View>
+          <View style={styles.col}>
+            <Field label="Online part" hint="The rest of the amount">
+              <Input value={onlinePaise === null ? '' : String(onlinePaise / 100)} editable={false} prefix="₹" placeholder="0" accessibilityLabel="Online part in rupees" />
+            </Field>
+          </View>
+        </View>
+      )}
 
       <Field label="Payment date">
         <Controller
@@ -137,7 +181,7 @@ export function PaymentForm({
         />
       </Field>
 
-      {mode === 'ONLINE' && (
+      {mode !== 'CASH' && (
         <Field label="Transaction reference (optional)">
           <Controller
             control={control}
@@ -181,5 +225,7 @@ const styles = StyleSheet.create({
   dueLabel: { fontSize: font.body, color: colors.due, fontWeight: '600' },
   dueValue: { fontSize: font.big, color: colors.due, fontWeight: '800' },
   chips: { flexDirection: 'row', marginTop: -spacing.sm, marginBottom: spacing.lg },
+  twoCol: { flexDirection: 'row', gap: spacing.md },
+  col: { flex: 1 },
   after: { fontSize: font.body, color: colors.textMuted, marginBottom: spacing.lg },
 });

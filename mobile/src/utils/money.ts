@@ -17,6 +17,13 @@ export function parseDecimal(text: string, scale: number): number | null {
 export const toPaise = (text: string) => parseDecimal(text, 2);
 export const toGrams = (text: string) => parseDecimal(text, 3);
 
+/** Online part of a split payment (total − cash), or null unless both parts are above zero. */
+export function splitOnlinePaise(total: string, cash: string): number | null {
+  const cashPaise = toPaise(cash) ?? 0;
+  const online = (toPaise(total) ?? 0) - cashPaise;
+  return cashPaise > 0 && online > 0 ? online : null;
+}
+
 /** Indian digit grouping: 1234567 -> "12,34,567". */
 function groupIndian(intDigits: string): string {
   if (intDigits.length <= 3) return intDigits;

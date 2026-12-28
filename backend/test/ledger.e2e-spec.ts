@@ -331,6 +331,44 @@ describe('Supplier ledger (e2e)', () => {
     });
   });
 
+  describe('payment received part in cash, part online', () => {
+    let c: string;
+    let saleId: string;
+    const day = '2026-10-12';
+    const balance = async () => (await get(`/customers/${c}`).expect(200)).body.stats.outstandingBalance;
+
+    it('spreads a lump sum over the debts with each part in its own mode', async () => {
+      c = (await post('/customers', { ownerName: 'Split Shop', outstanding: 1000 }).expect(201)).body.id;
+      saleId = (await post('/sales', { customerId: c, saleDate: '2026-10-10', weight: 10, totalAmount: 2000 }).expect(201)).body.id;
+      const res = await post('/payments/allocate', { customerId: c, amount: 600, onlineAmount: 700.5, paymentMode: 'CASH', transactionReference: 'UPI1', paymentDate: day }).expect(201);
+      expect(res.body.totalAllocated).toBe(1300.5);
+      expect(res.body.payments.map((p: any) => [p.paymentMode, p.amount, p.saleId, p.transactionReference])).toEqual([
+        ['CASH', 600, null, ''],
+        ['ONLINE', 400, null, 'UPI1'],
+        ['ONLINE', 300.5, saleId, 'UPI1'],
+      ]);
+      expect(await balance()).toBe(1699.5);
+      // The parts are separate receipts: deleting the cash one keeps the online one.
+      await del(`/payments/${res.body.payments[0].id}`).expect(200);
+      expect(await balance()).toBe(2299.5);
+    });
+
+    it('refuses a split above the balance without saving either part', async () => {
+      await post('/payments/allocate', { customerId: c, amount: 2000, onlineAmount: 299.51, paymentMode: 'CASH', paymentDate: day }).expect(400);
+      await post('/payments', { saleId, amount: 2000, onlineAmount: 299.51, paymentMode: 'CASH', paymentDate: day }).expect(400);
+      await post('/payments/allocate', { customerId: c, amount: 10, onlineAmount: 10, paymentMode: 'ONLINE', paymentDate: day }).expect(400);
+      expect(await balance()).toBe(2299.5);
+    });
+
+    it('pays one sale first, then the other dues, even when cash alone clears the sale', async () => {
+      // The sale still owes 1699.50 and old dues 600.
+      const res = await post('/payments', { saleId, amount: 1800, onlineAmount: 499.5, paymentMode: 'CASH', paymentDate: day }).expect(201);
+      expect(res.body.payment).toMatchObject({ paymentMode: 'CASH', amount: 1699.5 });
+      expect(res.body.sale.status).toBe('PAID');
+      expect(await balance()).toBe(0);
+    });
+  });
+
   describe('outstanding', () => {
     it('is paid before sales and counted in the customer totals', async () => {
       const c = (await post('/customers', { ownerName: 'Old Dues', outstanding: 1000 }).expect(201)).body;

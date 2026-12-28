@@ -29,6 +29,7 @@ export function AddPaymentScreen({ route, navigation }: RootScreenProps<'AddPaym
         {sale.customer?.ownerName} · {formatDate(sale.saleDate)} · Sale {formatINR(sale.totalAmount)}
       </Text>
       <PaymentForm
+        allowSplit
         duePaise={saleDuePaise(sale)}
         // shortcut: this is the all-time balance; the server counts only debts dated on or before the
         // payment date and rejects the excess with a clear message.

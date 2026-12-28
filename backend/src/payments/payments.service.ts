@@ -11,12 +11,17 @@ import { SaleLedger } from '../sales/sale-ledger.service';
 import { toSaleResponse } from '../sales/sale.mapper';
 import type { Sale } from '../sales/sale.schema';
 import { SalesRepository } from '../sales/sales.repository';
-import { AllocatePaymentDto, CreatePaymentDto, ListPaymentsQueryDto, PaymentFieldsDto, UpdatePaymentDto } from './dto/payment.dto';
+import { AllocatePaymentDto, CreatePaymentDto, ListPaymentsQueryDto, ReceivePaymentDto, UpdatePaymentDto } from './dto/payment.dto';
 import { toPaymentResponse } from './payment.mapper';
-import { Payment, PaymentSource } from './payment.schema';
+import { Payment, PaymentMode, PaymentSource } from './payment.schema';
 import { PaymentsRepository } from './payments.repository';
 import type { SaleResponse } from '../sales/sales.interfaces';
 import type { PaymentResponse } from './payments.interfaces';
+
+/** One mode's share of what the user entered. Each has its own receipt, so it can be edited or deleted alone. */
+type PaymentPart = Pick<CreatePaymentDto, 'paymentMode' | 'transactionReference'> & { amountPaise: number; receiptId: Types.ObjectId };
+
+const totalOf = (parts: PaymentPart[]) => parts.reduce((sum, p) => sum + p.amountPaise, 0);
 
 @Injectable()
 export class PaymentsService {
@@ -36,21 +41,20 @@ export class PaymentsService {
    */
   async create(dto: CreatePaymentDto): Promise<{ payment: PaymentResponse; sale: SaleResponse }> {
     const saleId = new Types.ObjectId(dto.saleId);
-    const amountPaise = rupeesToPaise(dto.amount);
+    const parts = this.partsOf(dto);
     const paymentDate = this.paymentDate(dto.paymentDate);
 
-    const paymentId = await this.tx.run((session) => this.recordForSale(saleId, amountPaise, paymentDate, dto, session));
+    const paymentId = await this.tx.run((session) => this.recordForSale(saleId, parts, paymentDate, session));
     return this.paymentWithSale(paymentId);
   }
 
   private async recordForSale(
     saleId: Types.ObjectId,
-    amountPaise: number,
+    parts: PaymentPart[],
     paymentDate: Date,
-    dto: PaymentFieldsDto,
     session?: ClientSession,
-    receiptId: Types.ObjectId = new Types.ObjectId(),
   ): Promise<Types.ObjectId> {
+    const amountPaise = totalOf(parts);
     const sale = await this.sales.findById(saleId, session);
     if (!sale) throw new NotFoundException('Sale not found');
     if (paymentDate < sale.saleDate) {
@@ -67,48 +71,73 @@ export class PaymentsService {
         );
       }
     }
-    const toSale = Math.min(amountPaise, salePaise);
-    const [payment] = await this.payments.insertMany(
-      [this.newPayment(dto, sale._id, sale.customerId, toSale, paymentDate, receiptId)],
-      session,
-    );
-    await this.ledger.sync(sale._id, sale.totalAmount, session);
-    // This sale is paid off now, so the rest only reaches the other debts.
-    if (amountPaise > toSale) {
-      await this.allocateIn(sale.customerId, amountPaise - toSale, paymentDate, dto, session, receiptId);
+    let left = salePaise;
+    const ids: Types.ObjectId[] = [];
+    for (const part of parts) {
+      const toSale = Math.min(part.amountPaise, left);
+      if (toSale > 0) {
+        const [payment] = await this.payments.insertMany(
+          [this.newPayment(part, sale._id, sale.customerId, toSale, paymentDate, part.receiptId)],
+          session,
+        );
+        ids.push(payment._id);
+        await this.ledger.sync(sale._id, sale.totalAmount, session);
+        left -= toSale;
+      }
+      // This sale is paid off now, so the rest only reaches the other debts.
+      if (part.amountPaise > toSale) {
+        await this.allocateIn(sale.customerId, part.amountPaise - toSale, paymentDate, part, session, part.receiptId);
+      }
     }
-    return payment._id;
+    return ids[0]; // the sale owed something, so the first part always paid it
   }
 
   /** Splits a lump-sum payment across the customer's oldest unpaid sales. */
   async allocate(dto: AllocatePaymentDto): Promise<{ payments: PaymentResponse[]; totalAllocated: number }> {
     const customerId = new Types.ObjectId(dto.customerId);
-    const amountPaise = rupeesToPaise(dto.amount);
+    const parts = this.partsOf(dto);
     const paymentDate = this.paymentDate(dto.paymentDate);
 
-    const ids = await this.tx.run((session) => this.recordAllocation(customerId, amountPaise, paymentDate, dto, session));
+    const ids = await this.tx.run((session) => this.recordAllocation(customerId, parts, paymentDate, session));
 
     const payments = await Promise.all(ids.map((id) => this.payments.findById(id)));
     return {
       payments: payments.filter((p): p is Payment => p !== null).map(toPaymentResponse),
-      totalAllocated: paiseToRupees(amountPaise),
+      totalAllocated: paiseToRupees(totalOf(parts)),
     };
   }
 
   private async recordAllocation(
     customerId: Types.ObjectId,
-    amountPaise: number,
+    parts: PaymentPart[],
     paymentDate: Date,
-    dto: PaymentFieldsDto,
     session?: ClientSession,
-    receiptId?: Types.ObjectId,
   ): Promise<Types.ObjectId[]> {
+    // The whole amount is checked before the first write, so a refused split leaves nothing behind.
+    const amountPaise = totalOf(parts);
     const due = await this.customerDue(customerId, paymentDate, session);
     if (due === 0) throw new BadRequestException('This customer has no balance due on or before this date');
     if (amountPaise > due) {
       throw new BadRequestException(`Amount (${formatInr(amountPaise)}) is more than the balance due (${formatInr(due)})`);
     }
-    return this.allocateIn(customerId, amountPaise, paymentDate, dto, session, receiptId);
+    const ids: Types.ObjectId[] = [];
+    for (const part of parts) {
+      ids.push(...(await this.allocateIn(customerId, part.amountPaise, paymentDate, part, session, part.receiptId)));
+    }
+    return ids;
+  }
+
+  private partsOf(dto: ReceivePaymentDto): PaymentPart[] {
+    const amountPaise = rupeesToPaise(dto.amount);
+    const { paymentMode, transactionReference } = dto;
+    if (dto.onlineAmount === undefined) {
+      return [{ paymentMode, transactionReference, amountPaise, receiptId: new Types.ObjectId() }];
+    }
+    if (paymentMode !== PaymentMode.CASH) throw new BadRequestException('In a split payment, amount is the cash part: paymentMode must be CASH');
+    return [
+      { paymentMode, amountPaise, receiptId: new Types.ObjectId() },
+      { paymentMode: PaymentMode.ONLINE, transactionReference, amountPaise: rupeesToPaise(dto.onlineAmount), receiptId: new Types.ObjectId() },
+    ];
   }
 
   /** One payment as the user entered it: all its records added together. */
@@ -166,9 +195,14 @@ export class PaymentsService {
         session,
       );
       for (const s of partSales.values()) await this.ledger.sync(s._id, s.totalAmount, session);
-      const receiptId = payment.receiptId ?? new Types.ObjectId();
-      if (sale) return this.recordForSale(sale._id, amountPaise, paymentDate, dto, session, receiptId);
-      const [first] = await this.recordAllocation(payment.customerId, amountPaise, paymentDate, dto, session, receiptId);
+      const edited: PaymentPart = {
+        paymentMode: dto.paymentMode,
+        transactionReference: dto.transactionReference,
+        amountPaise,
+        receiptId: payment.receiptId ?? new Types.ObjectId(),
+      };
+      if (sale) return this.recordForSale(sale._id, [edited], paymentDate, session);
+      const [first] = await this.recordAllocation(payment.customerId, [edited], paymentDate, session);
       return first;
     });
     return this.getReceipt(firstId);

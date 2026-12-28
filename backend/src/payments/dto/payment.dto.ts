@@ -28,8 +28,16 @@ export class PaymentFieldsDto {
 /** Editing a payment: its new amount, mode, date and reference, for the whole payment the user entered. */
 export class UpdatePaymentDto extends PaymentFieldsDto {}
 
+/** A received payment, which may come part in cash and part online. */
+export class ReceivePaymentDto extends PaymentFieldsDto {
+  /** Split payment: `amount` is the CASH part and this much came online too. The reference is the online part's. */
+  @IsOptional()
+  @IsRupees(0.01)
+  onlineAmount?: number;
+}
+
 /** A payment against one specific sale. */
-export class CreatePaymentDto extends PaymentFieldsDto {
+export class CreatePaymentDto extends ReceivePaymentDto {
   @IsMongoId()
   saleId: string;
 }
@@ -38,7 +46,7 @@ export class CreatePaymentDto extends PaymentFieldsDto {
  * A lump-sum payment from a customer, split automatically across their
  * oldest unpaid sales first (FIFO). Creates one payment record per sale.
  */
-export class AllocatePaymentDto extends PaymentFieldsDto {
+export class AllocatePaymentDto extends ReceivePaymentDto {
   @IsMongoId()
   customerId: string;
 }

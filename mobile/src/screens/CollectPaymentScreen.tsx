@@ -30,6 +30,7 @@ export function CollectPaymentScreen({ route, navigation }: RootScreenProps<'Col
       <Text style={styles.shop}>{customer.ownerName}</Text>
       <Text style={styles.hint}>This pays old dues first, then the oldest unpaid sales.</Text>
       <PaymentForm
+        allowSplit
         duePaise={Math.round(customer.stats.outstandingBalance * 100)}
         submitError={submitError}
         submitLabel="Save payment"
@@ -37,13 +38,16 @@ export function CollectPaymentScreen({ route, navigation }: RootScreenProps<'Col
           setSubmitError(undefined);
           try {
             const res = await allocate.mutateAsync(input);
-            const n = res.payments.filter((p) => p.saleId).length;
-            const old = res.payments.length > n ? ' and old dues' : '';
-            const first = res.payments[0];
+            const n = new Set(res.payments.flatMap((p) => p.saleId ?? [])).size;
+            const old = res.payments.some((p) => !p.saleId) ? ' and old dues' : '';
+            // One id per receipt: a cash + online split is two.
+            const receipts = [...new Map(res.payments.map((p) => [p.receiptId, p.id])).values()];
             toast({
               message: `${formatINR(res.totalAllocated)} received from ${customer.ownerName}, applied to ${n} sale${n === 1 ? '' : 's'}${old}.`,
-              // Deleting one part of a split payment removes every part, so one call undoes it all.
-              undo: first ? () => paymentsApi.remove(first.id) : undefined,
+              // Deleting one record of a receipt removes all of that receipt.
+              undo: async () => {
+                for (const id of receipts) await paymentsApi.remove(id);
+              },
             });
             navigation.goBack();
           } catch (e) {

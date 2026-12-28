@@ -244,6 +244,8 @@ export interface PaymentsQuery {
 
 export interface PaymentInput {
   amount: number;
+  /** Split payment: `amount` is the cash part (paymentMode CASH) and this much came online too. */
+  onlineAmount?: number;
   paymentMode: PaymentMode;
   paymentDate: string;
   transactionReference?: string;
