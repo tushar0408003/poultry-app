@@ -25,7 +25,7 @@ export function GlassTabBar({ state, descriptors, navigation }: BottomTabBarProp
               style={styles.item}
               onPress={() => {
                 const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-                if (!focused && !event.defaultPrevented) navigation.dispatch({ ...CommonActions.navigate(route), target: state.key });
+                if (!focused && !event.defaultPrevented) navigation.dispatch({ ...CommonActions.navigate(route.name, route.params), target: state.key });
               }}
             >
               {options.tabBarIcon?.({ focused, color: focused ? colors.primary : colors.textSecondary, size: 24 })}
