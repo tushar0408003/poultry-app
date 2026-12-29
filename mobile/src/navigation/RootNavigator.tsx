@@ -38,7 +38,6 @@ const TAB_ICONS: Record<keyof TabParamList, keyof typeof Ionicons.glyphMap> = {
   Dashboard: 'home',
   Customers: 'people',
   AddSale: 'add-circle',
-  Transactions: 'list',
   Reports: 'bar-chart',
 };
 
@@ -68,7 +67,6 @@ function MainTabs() {
       <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'Khata', tabBarLabel: 'Home', headerTitleAlign: 'left' }} />
       <Tab.Screen name="Customers" component={CustomersScreen} options={{ tabBarLabel: 'Customers' }} />
       <Tab.Screen name="AddSale" component={AddSaleScreen} options={{ title: 'Add sale' }} />
-      <Tab.Screen name="Transactions" component={TransactionsScreen} options={{ title: 'Sales' }} />
       <Tab.Screen name="Reports" component={ReportsScreen} />
     </Tab.Navigator>
   );
@@ -99,8 +97,9 @@ export function RootNavigator() {
             <Stack.Screen name="Main" component={MainTabs} options={{ headerShown: false, animation: 'fade' }} />
             <Stack.Screen name="SaleDetail" component={SaleDetailScreen} options={{ title: 'Sale details' }} />
             <Stack.Screen name="EditSale" component={EditSaleScreen} options={{ title: 'Edit sale' }} />
-            <Stack.Screen name="AddPayment" component={AddPaymentScreen} options={{ title: 'Add payment' }} />
+            <Stack.Screen name="AddPayment" component={AddPaymentScreen} options={{ title: 'Receive payment' }} />
             <Stack.Screen name="EditPayment" component={EditPaymentScreen} options={{ title: 'Edit payment' }} />
+            <Stack.Screen name="Transactions" component={TransactionsScreen} options={{ title: 'Sales' }} />
             <Stack.Screen name="Payments" component={PaymentsScreen} options={{ title: 'Payments' }} />
             <Stack.Screen name="CustomerDetail" component={CustomerDetailScreen} options={{ title: 'Customer' }} />
             <Stack.Screen name="CustomerForm" component={CustomerFormScreen} options={{ title: 'Customer' }} />

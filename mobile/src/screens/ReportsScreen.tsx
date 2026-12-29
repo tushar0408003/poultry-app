@@ -9,7 +9,7 @@ import { Screen } from '../components/Screen';
 import { HeroStat, StatStrip } from '../components/StatCard';
 import { Card, ErrorState, Loading, Muted, Row, Segmented, SectionTitle } from '../components/ui';
 import { colors, font, spacing } from '../theme';
-import { addDaysString, addMonthsString, formatDate, formatDateShort, formatMonth, todayString } from '../utils/dates';
+import { addDaysString, addMonthsString, formatDateShort, formatDayMonth, formatMonth, todayString } from '../utils/dates';
 import { formatINR, formatKg, paiseToINR } from '../utils/money';
 import { ProfitRow, profitRows } from '../utils/profit';
 import { usePullToRefresh } from '../utils/usePullToRefresh';
@@ -31,6 +31,9 @@ export function ReportsScreen() {
   const params = kind === 'custom' ? { from, to } : { date };
   const { data, isLoading, error, refetch, isPlaceholderData } = useReport(kind, params);
   const pull = usePullToRefresh(refetch);
+  // The date box shows the whole week or month, so the page needs no second heading for it.
+  const period =
+    kind === 'month' ? formatMonth(date) : kind === 'week' && data?.kind === 'week' ? `${formatDayMonth(data.from)} – ${formatDayMonth(data.to)}` : undefined;
 
   const step = (dir: -1 | 1) => {
     const next =
@@ -58,7 +61,7 @@ export function ReportsScreen() {
         <View style={styles.stepper}>
           <StepButton icon="chevron-back" label="Previous period" onPress={() => step(-1)} />
           <View style={{ flex: 1 }}>
-            <DateField value={date} onChange={setDate} />
+            <DateField value={date} onChange={setDate} label={period} />
           </View>
           <StepButton icon="chevron-forward" label="Next period" onPress={() => step(1)} disabled={data ? data.to >= today : true} />
         </View>
@@ -78,8 +81,6 @@ export function ReportsScreen() {
 }
 
 function ReportBody({ report: r }: { report: Report }) {
-  const period =
-    r.kind === 'day' ? formatDate(r.from) : r.kind === 'month' ? formatMonth(r.from) : `${formatDate(r.from)} – ${formatDate(r.to)}`;
   const previousLabel = r.kind === 'day' ? 'previous day' : r.kind === 'week' ? 'previous week' : r.kind === 'month' ? 'previous month' : 'previous period';
 
   // Money in paise and weight in grams, so the differences round once.
@@ -88,25 +89,27 @@ function ReportBody({ report: r }: { report: Report }) {
   const profitPaise = soldPaise - boughtPaise;
   const shortGrams = Math.round(r.purchases.totalWeight * 1000) - Math.round(r.sales.totalWeight * 1000);
   const hasPurchases = r.purchases.count > 0;
+  const pct = r.comparison.totalCollected;
+  const notes = [
+    pct ? `${pct > 0 ? '▲' : '▼'} ${Math.abs(pct)}% vs ${previousLabel}` : null,
+    r.sales.stillUnpaid > 0 ? `${formatINR(r.sales.stillUnpaid)} of this period’s sales still unpaid` : null,
+  ].filter(Boolean);
 
   return (
     <>
-      {/* The date box above already shows a single day. */}
-      {r.kind !== 'day' && <Text style={styles.period}>{period}</Text>}
       <View style={{ height: spacing.md }} />
 
       {/* Profit needs a cost; without purchases it would just repeat the sales figure, so show sales instead. */}
       {hasPurchases ? (
-        <HeroStat label={profitPaise >= 0 ? 'Profit' : 'Loss'} value={paiseToINR(Math.abs(profitPaise))} color={profitPaise >= 0 ? colors.received : colors.due}>
+        <HeroStat label={profitPaise >= 0 ? 'Profit before expenses' : 'Loss before expenses'} value={paiseToINR(Math.abs(profitPaise))} color={profitPaise >= 0 ? colors.received : colors.due}>
           <View>
             <Row label="Sold" value={paiseToINR(soldPaise)} />
-            <Row label="− Bought from suppliers" value={paiseToINR(boughtPaise)} />
+            <Row label="− Bought" value={paiseToINR(boughtPaise)} />
           </View>
-          <Muted>Sales minus purchases in this period, before other expenses.</Muted>
         </HeroStat>
       ) : (
         <HeroStat label="Sold" value={paiseToINR(soldPaise)} color={colors.sales}>
-          <Muted>No purchases recorded in this period, so profit can’t be worked out.</Muted>
+          <Muted>Add your purchases to see profit.</Muted>
         </HeroStat>
       )}
 
@@ -123,26 +126,17 @@ function ReportBody({ report: r }: { report: Report }) {
           ...(hasPurchases && shortGrams > 0 ? [{ label: 'Short', value: formatKg(shortGrams / 1000), color: colors.due }] : []),
         ]}
       />
-      <Muted style={styles.note}>
-        {hasPurchases && shortGrams > 0 ? 'Short = bought but not sold: weight loss, deaths or stock left over. ' : ''}
-        {formatINR(r.sales.stillUnpaid)} of this period’s sales is still unpaid.
-      </Muted>
+      {hasPurchases && shortGrams > 0 && <Muted style={styles.note}>Short = weight loss, deaths or stock left over.</Muted>}
 
       <SectionTitle>Money received</SectionTitle>
       <StatStrip
         items={[
-          { label: 'Cash', value: formatINR(r.collections.cash), color: colors.received },
-          { label: 'Online', value: formatINR(r.collections.online), color: colors.received },
-          { label: 'Total', value: formatINR(r.collections.total), color: colors.received, footnote: change(r.comparison.totalCollected) },
+          { label: 'Total', value: formatINR(r.collections.total), color: colors.received },
+          { label: 'Cash', value: formatINR(r.collections.cash) },
+          { label: 'Online', value: formatINR(r.collections.online) },
         ]}
       />
-      <Muted style={styles.note}>Payments received in this period, including for older sales.</Muted>
-
-      <Muted style={styles.note}>
-        ▲▼ compared with the {previousLabel} ({formatDate(r.previous.from)}
-        {r.previous.from === r.previous.to ? '' : ` – ${formatDate(r.previous.to)}`}).
-      </Muted>
-
+      {notes.length > 0 && <Muted style={styles.note}>{notes.join(' · ')}</Muted>}
     </>
   );
 }
@@ -156,7 +150,7 @@ function ProfitBreakdown({ report: r }: { report: Report }) {
   const rows = profitRows(r.series.points, byWeek);
 
   const label = (row: ProfitRow) =>
-    !daily ? formatMonth(row.from) : row.from === row.to ? formatDateShort(row.from) : `${formatDateShort(row.from)} – ${formatDateShort(row.to)}`;
+    !daily ? formatMonth(row.from) : row.from === row.to ? formatDateShort(row.from) : `${formatDayMonth(row.from)} – ${formatDayMonth(row.to)}`;
 
   return (
     <>
@@ -177,7 +171,7 @@ function ProfitBreakdown({ report: r }: { report: Report }) {
             <View style={{ flex: 1 }}>
               <Text style={styles.profitLabel}>{label(row)}</Text>
               <Text style={styles.profitSub}>
-                Sold {paiseToINR(row.soldPaise)} · Bought {paiseToINR(row.boughtPaise)}
+                {[row.soldPaise > 0 && `Sold ${paiseToINR(row.soldPaise)}`, row.boughtPaise > 0 && `Bought ${paiseToINR(row.boughtPaise)}`].filter(Boolean).join('\n')}
               </Text>
             </View>
             <Text style={[styles.profitValue, { color: row.profitPaise >= 0 ? colors.received : colors.due }]}>
@@ -187,16 +181,9 @@ function ProfitBreakdown({ report: r }: { report: Report }) {
           </View>
         ))}
       </Card>
-      <Muted style={styles.note}>Orange is a loss. A day you buy stock and sell it the next day shows as a loss, then a profit.</Muted>
+      {rows.some((row) => row.profitPaise < 0) && <Muted style={styles.note}>Stock bought but not sold yet shows as a loss.</Muted>}
     </>
   );
-}
-
-/** Short change for a strip footnote: "▲ 12%", "Same", "New". */
-function change(pct: number | null): string {
-  if (pct === null) return 'New';
-  if (pct === 0) return 'Same';
-  return `${pct > 0 ? '▲' : '▼'} ${Math.abs(pct)}%`;
 }
 
 function StepButton({ icon, label, onPress, disabled }: { icon: 'chevron-back' | 'chevron-forward'; label: string; onPress: () => void; disabled?: boolean }) {
@@ -211,7 +198,6 @@ const styles = StyleSheet.create({
   rangeRow: { flexDirection: 'row', gap: spacing.md },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   stepButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: colors.surface },
-  period: { fontSize: font.title, fontWeight: '800', color: colors.text, marginTop: spacing.lg },
   note: { marginTop: spacing.sm },
   profitCard: { padding: 0 },
   profitRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: spacing.lg },

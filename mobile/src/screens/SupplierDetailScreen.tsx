@@ -6,7 +6,7 @@ import { useDeleteSupplierPayment, useSupplier, useSupplierPayments, useSupplier
 import type { Purchase, SupplierPayment } from '../api/types';
 import { Screen } from '../components/Screen';
 import { useToast } from '../components/Toast';
-import { HeroStat, StatStrip } from '../components/StatCard';
+import { HeroStat } from '../components/StatCard';
 import { Avatar, Button, Card, EmptyState, ErrorState, IconButton, Loading, Row, Segmented, SectionTitle } from '../components/ui';
 import type { RootScreenProps } from '../navigation/types';
 import { colors, font, spacing } from '../theme';
@@ -86,7 +86,7 @@ export function SupplierDetailScreen({ route, navigation }: RootScreenProps<'Sup
       >
         <View>
           {supplier.outstanding > 0 && <Row label="Old dues" value={formatINR(supplier.outstanding)} />}
-          <Row label="+ Purchases" value={formatINR(s.purchases)} />
+          <Row label={`+ Purchases · ${formatKg(s.weight)}`} value={formatINR(s.purchases)} />
           <Row label="− Paid" value={formatINR(s.paid)} color={colors.received} />
         </View>
         <View style={styles.actions}>
@@ -103,13 +103,6 @@ export function SupplierDetailScreen({ route, navigation }: RootScreenProps<'Sup
         </View>
       </HeroStat>
 
-      <View style={{ height: spacing.md }} />
-      <StatStrip
-        items={[
-          ...(supplier.rate > 0 ? [{ label: 'Rate', value: `${formatINR(supplier.rate)}/kg` }] : []),
-          { label: 'Bought', value: formatKg(s.weight), footnote: `${s.purchasesCount} purchase${s.purchasesCount === 1 ? '' : 's'}` },
-        ]}
-      />
       <Button title="Add purchase" variant={s.balance > 0 ? 'secondary' : 'primary'} icon="add-circle-outline" onPress={() => navigation.navigate('PurchaseForm', { supplierId: id })} style={{ marginTop: spacing.md }} />
 
       <SectionTitle>History</SectionTitle>

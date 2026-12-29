@@ -72,21 +72,19 @@ export function SaleForm({
   });
 
   const choosePayMode = (mode: PayMode) => {
+    if (mode === 'cash') fillFull('cashReceived', mode !== payMode);
+    else if (mode === 'online') fillFull('onlineReceived', mode !== payMode);
     setPayMode(mode);
-    if (mode === 'cash') fillFull('cashReceived');
-    else if (mode === 'online') fillFull('onlineReceived');
-    else if (mode === 'none') {
-      setValue('cashReceived', '', { shouldValidate: true });
-      setValue('onlineReceived', '', { shouldValidate: true });
-    }
+    // Go straight to typing: the box is drawn first, then focus scrolls it above the keyboard.
+    setTimeout(() => (mode === 'online' ? onlineRef : cashRef).current?.focus(), 100);
   };
 
-  const fillFull = (field: 'cashReceived' | 'onlineReceived') => {
+  /** One way of paying: the other amount is cleared, and this one starts at the full amount unless it is already typed. */
+  const fillFull = (field: 'cashReceived' | 'onlineReceived', changed: boolean) => {
+    if (!changed && values[field]) return;
     const due = calc.totalPaise - values.laterPaymentsPaise;
-    if (due <= 0) return;
-    const other = field === 'cashReceived' ? 'onlineReceived' : 'cashReceived';
-    setValue(field, (due / 100).toString(), { shouldValidate: true });
-    setValue(other, '', { shouldValidate: true });
+    setValue(field === 'cashReceived' ? 'onlineReceived' : 'cashReceived', '', { shouldValidate: true });
+    if (due > 0) setValue(field, (due / 100).toString(), { shouldValidate: true });
   };
 
   return (
@@ -174,7 +172,7 @@ export function SaleForm({
                   placeholder="0"
                   prefix="₹"
                   returnKeyType="next"
-                  onSubmitEditing={() => cashRef.current?.focus()}
+                  onSubmitEditing={() => (cashRef.current ?? onlineRef.current)?.focus()}
                   error={!!errors.totalAmount}
                   accessibilityLabel="Total price in rupees"
                 />
@@ -186,68 +184,62 @@ export function SaleForm({
 
       {perKg && <Text style={styles.rate}>≈ {perKg} per kg</Text>}
 
-      {isEdit && (
-        <Text style={styles.hint}>
-          Cash and online below are what was received at the time of sale. Use “Add payment” for later payments.
-        </Text>
-      )}
-
-      <Field label="How was it paid?">
+      <Field label={isEdit ? 'Paid at the time of sale' : 'How was it paid?'}>
         <Segmented value={payMode} onChange={choosePayMode} options={PAY_MODES} />
       </Field>
 
-      {payMode !== 'none' && (
-        <View style={styles.twoCol}>
-          {payMode !== 'online' && (
-            <View style={styles.col}>
-              <Field label="Cash received" error={errors.cashReceived?.message}>
-                <Controller
-                  control={control}
-                  name="cashReceived"
-                  render={({ field }) => (
-                    <Input
-                      ref={cashRef}
-                      value={field.value}
-                      onChangeText={field.onChange}
-                      onBlur={field.onBlur}
-                      keyboardType="decimal-pad"
-                      placeholder="0"
-                      prefix="₹"
-                      returnKeyType="next"
-                      onSubmitEditing={() => onlineRef.current?.focus()}
-                      error={!!errors.cashReceived}
-                      accessibilityLabel="Cash received in rupees"
-                    />
-                  )}
-                />
-              </Field>
-            </View>
-          )}
-          {payMode !== 'cash' && (
-            <View style={styles.col}>
-              <Field label="Online received" error={errors.onlineReceived?.message}>
-                <Controller
-                  control={control}
-                  name="onlineReceived"
-                  render={({ field }) => (
-                    <Input
-                      ref={onlineRef}
-                      value={field.value}
-                      onChangeText={field.onChange}
-                      onBlur={field.onBlur}
-                      keyboardType="decimal-pad"
-                      placeholder="0"
-                      prefix="₹"
-                      error={!!errors.onlineReceived}
-                      accessibilityLabel="Online payment received in rupees"
-                    />
-                  )}
-                />
-              </Field>
-            </View>
-          )}
-        </View>
-      )}
+      <View style={styles.twoCol}>
+        {payMode !== 'online' && (
+          <View style={styles.col}>
+            <Field label="Cash received" error={errors.cashReceived?.message}>
+              <Controller
+                control={control}
+                name="cashReceived"
+                render={({ field }) => (
+                  <Input
+                    ref={cashRef}
+                    selectTextOnFocus
+                    value={field.value}
+                    onChangeText={field.onChange}
+                    onBlur={field.onBlur}
+                    keyboardType="decimal-pad"
+                    placeholder="0"
+                    prefix="₹"
+                    returnKeyType="next"
+                    onSubmitEditing={() => onlineRef.current?.focus()}
+                    error={!!errors.cashReceived}
+                    accessibilityLabel="Cash received in rupees"
+                  />
+                )}
+              />
+            </Field>
+          </View>
+        )}
+        {payMode !== 'cash' && (
+          <View style={styles.col}>
+            <Field label="Online received" error={errors.onlineReceived?.message}>
+              <Controller
+                control={control}
+                name="onlineReceived"
+                render={({ field }) => (
+                  <Input
+                    ref={onlineRef}
+                    selectTextOnFocus
+                    value={field.value}
+                    onChangeText={field.onChange}
+                    onBlur={field.onBlur}
+                    keyboardType="decimal-pad"
+                    placeholder="0"
+                    prefix="₹"
+                    error={!!errors.onlineReceived}
+                    accessibilityLabel="Online payment received in rupees"
+                  />
+                )}
+              />
+            </Field>
+          </View>
+        )}
+      </View>
 
       {(payMode === 'online' || payMode === 'split') && toNumber(values.onlineReceived) > 0 && (
         <Field label="Online reference (optional)">
@@ -282,26 +274,25 @@ export function SaleForm({
 
 const toNumber = (s?: string) => Number(s) || 0;
 
-type PayMode = 'none' | 'cash' | 'online' | 'split';
+type PayMode = 'cash' | 'online' | 'split';
 const PAY_MODES: { value: PayMode; label: string }[] = [
-  { value: 'none', label: 'Not paid' },
   { value: 'cash', label: 'Cash' },
   { value: 'online', label: 'Online' },
   { value: 'split', label: 'Split' },
 ];
 
-/** Which payment choice matches values already in the form (e.g. when editing a sale). */
+/** Which payment choice matches values already in the form. An unpaid sale is Cash with an empty box. */
 export function payModeOf(v: Pick<SaleFormValues, 'cashReceived' | 'onlineReceived'>): PayMode {
   const cash = toNumber(v.cashReceived) > 0;
   const online = toNumber(v.onlineReceived) > 0;
-  return cash && online ? 'split' : cash ? 'cash' : online ? 'online' : 'none';
+  return cash && online ? 'split' : online ? 'online' : 'cash';
 }
 
 /** The one line under the form: what is still due, or what is extra. */
 export function balanceLine(remainingPaise: number): { text: string; color: string } {
   if (remainingPaise > 0) return { text: `${paiseToINR(remainingPaise)} due`, color: colors.due };
   if (remainingPaise === 0) return { text: 'Fully paid', color: colors.received };
-  return { text: `${paiseToINR(-remainingPaise)} more than the sale`, color: colors.received };
+  return { text: `${paiseToINR(-remainingPaise)} extra`, color: colors.received };
 }
 
 /** Old due + sale - paid = new balance, the one sum the shopkeeper keeps in their head. */
@@ -328,7 +319,6 @@ const styles = StyleSheet.create({
   addNote: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginBottom: spacing.md },
   addNoteText: { fontSize: font.label, fontWeight: '600', color: colors.primary },
   col: { flex: 1 },
-  hint: { fontSize: font.small, color: colors.textMuted, marginBottom: spacing.md },
   rate: { fontSize: font.small, color: colors.textMuted, marginTop: -spacing.sm, marginBottom: spacing.lg },
   summary: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
   balanceLabel: { flex: 1, fontSize: font.label, fontWeight: '600', color: colors.text },

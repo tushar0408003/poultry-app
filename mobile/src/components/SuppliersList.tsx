@@ -4,7 +4,7 @@ import { useListBottomPadding } from './Screen';
 import { errorMessage } from '../api/client';
 import { useSuppliers } from '../api/hooks';
 import { colors, font, gutter, spacing } from '../theme';
-import { formatINR, formatKg } from '../utils/money';
+import { formatINR } from '../utils/money';
 import { useDebounced } from '../utils/useDebounced';
 import { Avatar, EmptyState, ErrorState, Input, Loading } from './ui';
 import { usePullToRefresh } from '../utils/usePullToRefresh';
@@ -47,25 +47,27 @@ export function SuppliersList({ onOpen }: { onOpen: (id: string) => void }) {
           <EmptyState icon="cube-outline" message={debounced ? 'No suppliers match your search.' : 'No suppliers yet. Tap + to add one.'} />
         )
       }
-      renderItem={({ item }) => (
+      renderItem={({ item }) => {
+        const sub = [item.rate > 0 && `${formatINR(item.rate)}/kg`, item.phone].filter(Boolean).join(' · ');
+        return (
         <Pressable accessibilityRole="button" style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]} onPress={() => onOpen(item.id)}>
           <Avatar name={item.ownerName} />
           <View style={{ flex: 1 }}>
             <Text style={styles.name}>{item.ownerName}</Text>
-            <Text style={styles.sub}>
-              {item.rate > 0 ? `${formatINR(item.rate)}/kg · ` : ''}
-              {formatKg(item.weight)}
-              {item.phone ? ` · ${item.phone}` : ''}
-            </Text>
+            {sub ? <Text style={styles.sub}>{sub}</Text> : null}
           </View>
           <View style={{ alignItems: 'flex-end' }}>
-            <Text style={[styles.due, item.stats.balance <= 0 && { color: colors.received }]}>
+            <Text
+              // The list header says "Total to pay"; a screen reader still needs it on each row.
+              accessibilityLabel={item.stats.balance > 0 ? `${formatINR(item.stats.balance)} to pay` : undefined}
+              style={[styles.due, item.stats.balance <= 0 && { color: colors.received }]}>
               {item.stats.balance === 0 ? 'No dues' : formatINR(Math.abs(item.stats.balance))}
             </Text>
-            {item.stats.balance !== 0 && <Text style={styles.sub}>{item.stats.balance > 0 ? 'to pay' : 'advance'}</Text>}
+            {item.stats.balance < 0 && <Text style={styles.sub}>advance</Text>}
           </View>
         </Pressable>
-      )}
+        );
+      }}
     />
   );
 }

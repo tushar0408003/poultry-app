@@ -4,7 +4,7 @@ import { errorMessage } from '../api/client';
 import { useCustomer, useCustomerPayments, useSalesInfinite } from '../api/hooks';
 import { PaymentRow, SaleRow } from '../components/ledger';
 import { Screen } from '../components/Screen';
-import { HeroStat, StatStrip } from '../components/StatCard';
+import { HeroStat } from '../components/StatCard';
 import { Avatar, Button, Card, EmptyState, ErrorState, IconButton, Loading, Row, Segmented, SectionTitle } from '../components/ui';
 import type { RootScreenProps } from '../navigation/types';
 import { colors, font, spacing } from '../theme';
@@ -68,7 +68,7 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
       >
         <View>
           {customer.outstanding > 0 && <Row label="Old dues" value={formatINR(customer.outstanding)} />}
-          <Row label="+ Sales" value={formatINR(s.sales)} />
+          <Row label={`+ Sales · ${formatKg(s.weight)}`} value={formatINR(s.sales)} />
           <Row label="− Received" value={formatINR(s.onlinePayment + s.offlinePayment)} color={colors.received} />
         </View>
         <View style={styles.actions}>
@@ -101,15 +101,6 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
           />
         ) : null}
       </HeroStat>
-
-      <View style={{ height: spacing.md }} />
-      <StatStrip
-        items={[
-          { label: 'Bought', value: formatKg(s.weight), footnote: `${s.salesCount} sale${s.salesCount === 1 ? '' : 's'}` },
-          { label: 'Cash paid', value: formatINR(s.offlinePayment), color: colors.received },
-          { label: 'Online paid', value: formatINR(s.onlinePayment), color: colors.received },
-        ]}
-      />
 
       <SectionTitle>History</SectionTitle>
       <Segmented

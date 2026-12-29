@@ -178,16 +178,18 @@ export function PurchaseFormScreen({ route, navigation }: RootScreenProps<'Purch
         'rate',
         'Rate ₹ per kg',
         { keyboardType: 'decimal-pad' },
-        supplierRate > 0 ? `Supplier rate: ${paiseToINR(Math.round(supplierRate * 100))}/kg` : 'This supplier has no rate set',
+        supplierRate > 0 ? `Supplier rate: ${paiseToINR(Math.round(supplierRate * 100))}/kg` : undefined,
       )}
       {text('cashPaid', 'Cash paid ₹ (optional)', { keyboardType: 'decimal-pad', placeholder: '0' })}
       {text('onlinePaid', 'Online paid ₹ (optional)', { keyboardType: 'decimal-pad', placeholder: '0' })}
 
-      <Card style={{ marginBottom: spacing.lg }}>
-        <Row label="Total amount" value={paiseToINR(calc.totalPaise)} bold />
-        <Row label="Paid" value={paiseToINR(calc.paidPaise)} color={colors.received} />
-        <Row label="To pay" value={paiseToINR(calc.remainingPaise)} color={calc.remainingPaise > 0 ? colors.due : colors.received} bold />
-      </Card>
+      {calc.totalPaise > 0 && (
+        <Card style={{ marginBottom: spacing.lg }}>
+          <Row label="Total amount" value={paiseToINR(calc.totalPaise)} bold />
+          <Row label="Paid" value={paiseToINR(calc.paidPaise)} color={colors.received} />
+          <Row label="To pay" value={paiseToINR(calc.remainingPaise)} color={calc.remainingPaise > 0 ? colors.due : colors.received} bold />
+        </Card>
+      )}
 
       {text('notes', 'Notes (optional)', { multiline: true })}
       <Button title={id ? 'Save changes' : 'Add purchase'} icon="checkmark" onPress={submit} loading={isSubmitting} />

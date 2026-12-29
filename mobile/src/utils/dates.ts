@@ -53,6 +53,12 @@ export function formatDateShort(s: string): string {
   return `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
 
+/** "3 Nov" */
+export function formatDayMonth(s: string): string {
+  const d = fromDateString(s);
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+}
+
 /** "Nov 2026" from "YYYY-MM" or "YYYY-MM-DD" */
 export function formatMonth(s: string): string {
   const [y, m] = s.split('-').map(Number);

@@ -25,7 +25,6 @@ export function PaySupplierScreen({ route, navigation }: RootScreenProps<'PaySup
   return (
     <Screen>
       <Text style={styles.name}>{supplier.ownerName}</Text>
-      <Text style={styles.hint}>The payment is taken off the total balance you owe this supplier.</Text>
       <PaymentForm
         duePaise={Math.max(Math.round(supplier.stats.balance * 100), 0)}
         dueLabel="Balance to pay"
@@ -48,6 +47,5 @@ export function PaySupplierScreen({ route, navigation }: RootScreenProps<'PaySup
 }
 
 const styles = StyleSheet.create({
-  name: { fontSize: font.title, fontWeight: '800', color: colors.text },
-  hint: { fontSize: font.small, color: colors.textMuted, marginTop: spacing.xs, marginBottom: spacing.lg },
+  name: { fontSize: font.title, fontWeight: '700', color: colors.text, marginBottom: spacing.md },
 });

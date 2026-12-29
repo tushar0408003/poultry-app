@@ -138,8 +138,9 @@ export function SupplierFormScreen({ route, navigation }: RootScreenProps<'Suppl
       {text('phone', 'Phone number (optional)', { keyboardType: 'phone-pad' })}
       {text('address', 'Address (optional)', { multiline: true })}
       {text('rate', 'Rate ₹ per kg', { keyboardType: 'decimal-pad', placeholder: 'e.g. 95' })}
-      {text('weight', id ? 'Weight kg (optional)' : 'Weight bought now, kg (optional)', { keyboardType: 'decimal-pad', placeholder: 'e.g. 500' })}
-      {text('outstanding', 'Old outstanding ₹', { keyboardType: 'decimal-pad', placeholder: 'Old dues you owe them, 0 if none' })}
+      {/* Only a new supplier's weight counts: it becomes their first purchase. */}
+      {!id && text('weight', 'Weight bought now, kg (optional)', { keyboardType: 'decimal-pad', placeholder: 'e.g. 500' })}
+      {text('outstanding', 'Old dues ₹', { keyboardType: 'decimal-pad', placeholder: 'Money you owed before this app, 0 if none' })}
       {!id && (purchasePaise > 0 || oldPaise > 0) && (
         <Card style={{ marginBottom: spacing.lg }}>
           {purchasePaise > 0 && (
@@ -147,7 +148,7 @@ export function SupplierFormScreen({ route, navigation }: RootScreenProps<'Suppl
               Purchase: {formatKg(grams / 1000)} × {paiseToINR(ratePaise)}/kg
             </Text>
           )}
-          <Row label="Old outstanding" value={paiseToINR(oldPaise)} />
+          <Row label="Old dues" value={paiseToINR(oldPaise)} />
           <Row label="+ Purchase" value={paiseToINR(purchasePaise)} />
           <View style={{ height: 1, backgroundColor: colors.border, marginVertical: spacing.xs }} />
           <Row label="You will owe them" value={paiseToINR(oldPaise + purchasePaise)} color={colors.due} bold />

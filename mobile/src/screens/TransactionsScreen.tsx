@@ -8,7 +8,7 @@ import { CustomerPicker } from '../components/CustomerPicker';
 import { DateField } from '../components/DateField';
 import { SaleRow } from '../components/ledger';
 import { Chip, EmptyState, ErrorState, Input, Loading } from '../components/ui';
-import type { TabScreenProps } from '../navigation/types';
+import type { RootScreenProps } from '../navigation/types';
 import { colors, font, gutter, spacing } from '../theme';
 import { useDebounced } from '../utils/useDebounced';
 import { usePullToRefresh } from '../utils/usePullToRefresh';
@@ -20,7 +20,8 @@ const STATUS_OPTIONS: { value: PaymentStatus; label: string }[] = [
   { value: 'PAID', label: 'Paid' },
 ];
 
-export function TransactionsScreen({ navigation }: TabScreenProps<'Transactions'>) {
+/** Every sale, newest first, with filters: the "See all" target from Home. */
+export function TransactionsScreen({ navigation }: RootScreenProps<'Transactions'>) {
   const [search, setSearch] = useState('');
   const [date, setDate] = useState<string | undefined>();
   const [customer, setCustomer] = useState<CustomerSummary | null>(null);
@@ -89,7 +90,7 @@ export function TransactionsScreen({ navigation }: TabScreenProps<'Transactions'
         ) : (
           <EmptyState
             message={hasFilters ? 'No sales match these filters.' : 'No sales recorded yet.'}
-            action={hasFilters ? undefined : { label: 'Add your first sale', onPress: () => navigation.navigate('AddSale') }}
+            action={hasFilters ? undefined : { label: 'Add your first sale', onPress: () => navigation.navigate('Main', { screen: 'AddSale' }) }}
           />
         )
       }

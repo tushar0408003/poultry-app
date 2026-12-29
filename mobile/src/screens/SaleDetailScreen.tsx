@@ -3,7 +3,7 @@ import { useLayoutEffect } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../api/client';
 import { useDeleteSale, useSale } from '../api/hooks';
-import { PaymentRow, StatusBadge } from '../components/ledger';
+import { PaymentRow } from '../components/ledger';
 import { Screen } from '../components/Screen';
 import { HeroStat } from '../components/StatCard';
 import { Avatar, Button, Card, Divider, ErrorState, IconButton, Loading, Row, SectionTitle } from '../components/ui';
@@ -33,7 +33,7 @@ export function SaleDetailScreen({ route, navigation }: RootScreenProps<'SaleDet
 
   const paid = salePaidPaise(sale);
   const due = saleDuePaise(sale);
-  const totalPaise = paid + due;
+  const totalPaise = Math.round(sale.totalAmount * 100);
   const paidShare = totalPaise > 0 ? Math.min(100, Math.max(0, (paid / totalPaise) * 100)) : 0;
   const perKg = sale.weight > 0 ? formatINR(Math.round((sale.totalAmount / sale.weight) * 100) / 100) : null;
 
@@ -76,32 +76,30 @@ export function SaleDetailScreen({ route, navigation }: RootScreenProps<'SaleDet
         <Text style={styles.shop} numberOfLines={1}>
           {sale.customer?.ownerName ?? 'Unknown customer'}
         </Text>
-        {sale.customer && <Text style={styles.view}>View customer</Text>}
         {sale.customer && <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />}
       </Pressable>
 
       <HeroStat
         label={due > 0 ? 'Still due' : 'Fully paid'}
-        value={paiseToINR(due > 0 ? due : paid)}
+        value={paiseToINR(due > 0 ? due : totalPaise)}
         color={due > 0 ? colors.due : colors.received}
-        right={<StatusBadge status={sale.status} />}
       >
-        <View
-          style={styles.bar}
-          accessible
-          accessibilityLabel={`${paiseToINR(paid)} of ${formatINR(sale.totalAmount)} received`}
-        >
-          <View style={[styles.barFill, { width: `${paidShare}%` }]} />
-        </View>
-        <Text style={styles.barText}>
-          <Text style={{ color: colors.received, fontWeight: '700' }}>{paiseToINR(paid)} received</Text> of {formatINR(sale.totalAmount)}
-        </Text>
+        {due > 0 && (
+          <>
+            <View style={styles.bar} accessible accessibilityLabel={`${paiseToINR(paid)} of ${formatINR(sale.totalAmount)} received`}>
+              <View style={[styles.barFill, { width: `${paidShare}%` }]} />
+            </View>
+            <Text style={styles.barText}>
+              <Text style={{ color: colors.received, fontWeight: '700' }}>{paiseToINR(paid)} received</Text> of {formatINR(sale.totalAmount)}
+            </Text>
+          </>
+        )}
+        {/* A customer can pay more than the sale; the extra comes off their balance. */}
+        {paid > totalPaise && <Text style={styles.barText}>{paiseToINR(paid)} received, {paiseToINR(paid - totalPaise)} more than this sale</Text>}
         <View>
           <Divider />
           <Row label="Weight" value={formatKg(sale.weight)} />
           {perKg && <Row label="Rate" value={`≈ ${perKg} / kg`} />}
-          {sale.cashReceived > 0 && <Row label="Cash at sale" value={formatINR(sale.cashReceived)} color={colors.received} />}
-          {sale.onlineReceived > 0 && <Row label="Online at sale" value={formatINR(sale.onlineReceived)} color={colors.received} />}
           {sale.notes ? <Text style={styles.notes}>{sale.notes}</Text> : null}
         </View>
         {due > 0 && (
@@ -158,7 +156,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
   },
   shop: { flex: 1, fontSize: font.body + 1, fontWeight: '600', color: colors.text },
-  view: { fontSize: font.small + 1, color: colors.textMuted },
   bar: { height: 10, borderRadius: 5, backgroundColor: colors.dueBg, overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: 5, backgroundColor: colors.received },
   barText: { fontSize: font.label, color: colors.textMuted },

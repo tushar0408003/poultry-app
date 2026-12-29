@@ -17,6 +17,7 @@ export function DateField({
   pill,
   chip,
   placeholder = 'Any date',
+  label,
 }: {
   value: string;
   onChange: (date: string) => void;
@@ -30,6 +31,8 @@ export function DateField({
   chip?: boolean;
   /** Chip label while no date is picked. */
   placeholder?: string;
+  /** Text for the box when the date stands for a longer period, e.g. "Dec 2026". */
+  label?: string;
 }) {
   const [iosOpen, setIosOpen] = useState(false);
   // An empty value (chip filter with no date) opens the picker on today.
@@ -66,13 +69,13 @@ export function DateField({
       ) : (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Date: ${formatDate(value)}. Tap to change`}
+          accessibilityLabel={`Date: ${label ?? formatDate(value)}. Tap to change`}
           onPress={open}
           style={[styles.box, compact && styles.compact, pill && styles.pill]}
         >
           <Ionicons name="calendar-outline" size={20} color={colors.primary} />
           <Text style={[styles.text, pill && styles.pillText]}>
-            {pill ? formatDateShort(value) : value === todayString() && !compact ? `Today, ${formatDate(value)}` : formatDate(value)}
+            {label ? label : pill ? formatDateShort(value) : value === todayString() && !compact ? `Today, ${formatDate(value)}` : formatDate(value)}
           </Text>
           <Ionicons name="chevron-down" size={pill ? 16 : 18} color={colors.textMuted} />
         </Pressable>

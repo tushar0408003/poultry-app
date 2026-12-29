@@ -21,7 +21,6 @@ interface Labels {
   paid: string;
   balance: (closing: number) => string;
   empty: string;
-  note: string;
 }
 
 const SUPPLIER: Labels = {
@@ -29,7 +28,6 @@ const SUPPLIER: Labels = {
   paid: 'Paid',
   balance: (b) => (b < 0 ? 'Advance paid' : 'Balance to pay'),
   empty: 'No purchases or payments yet.',
-  note: '+ is a purchase: you owe more. − is money you paid: you owe less.',
 };
 
 const CUSTOMER: Labels = {
@@ -37,7 +35,6 @@ const CUSTOMER: Labels = {
   paid: 'Received',
   balance: (b) => (b < 0 ? 'Advance received' : 'Balance due'),
   empty: 'No sales or payments yet.',
-  note: '+ is a sale: they owe more. − is money received: they owe less.',
 };
 
 interface SheetData {
@@ -119,7 +116,6 @@ function BalanceSheet({
       }
       renderItem={({ item, index }) => <LedgerRow entry={item} first={index === 0} last={index === data.entries.length - 1} />}
       ListEmptyComponent={<EmptyState message={l.empty} />}
-      ListFooterComponent={hasEntries ? <Text style={styles.note}>{l.note}</Text> : undefined}
     />
   );
 }
@@ -183,5 +179,4 @@ const styles = StyleSheet.create({
   sub: { fontSize: font.small, color: colors.textMuted, marginTop: 2 },
   right: { alignItems: 'flex-end', maxWidth: '45%', flexShrink: 0 },
   amount: { fontSize: font.body, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  note: { fontSize: font.small, color: colors.textMuted, marginTop: spacing.md },
 });

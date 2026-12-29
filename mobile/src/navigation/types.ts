@@ -6,7 +6,6 @@ export type TabParamList = {
   Dashboard: undefined;
   Customers: { section?: 'customers' | 'suppliers' } | undefined;
   AddSale: undefined;
-  Transactions: undefined;
   Reports: undefined;
 };
 
@@ -17,6 +16,7 @@ export type RootStackParamList = {
   EditSale: { id: string };
   AddPayment: { saleId: string };
   EditPayment: { id: string };
+  Transactions: undefined;
   Payments: undefined;
   CustomerDetail: { id: string };
   CustomerForm: { id?: string };

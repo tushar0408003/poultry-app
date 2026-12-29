@@ -17,7 +17,8 @@ export function GlassFill({ radius, tint, fallback }: { radius: number; tint?: s
 
 /** Highlight that springs to the selected one of `count` equal-width items. Render it before the items. */
 export function SlidingThumb({ index, count, inset = 0, style }: { index: number; count: number; inset?: number; style: StyleProp<ViewStyle> }) {
-  const [width, setWidth] = useState(0);
+  const [totalWidth, setTotalWidth] = useState(0);
+  const width = totalWidth / count;
   const [position] = useState(() => new Animated.Value(index));
 
   useEffect(() => {
@@ -36,7 +37,7 @@ export function SlidingThumb({ index, count, inset = 0, style }: { index: number
     <View
       pointerEvents="none"
       style={{ position: 'absolute', top: inset, right: inset, bottom: inset, left: inset }}
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width / count)}
+      onLayout={(e) => setTotalWidth(e.nativeEvent.layout.width)}
     >
       {width > 0 && <Animated.View style={[{ width, height: '100%', transform: [{ translateX: Animated.multiply(position, width) }] }, style]} />}
     </View>

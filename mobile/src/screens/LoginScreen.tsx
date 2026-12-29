@@ -1,9 +1,8 @@
-import { Ionicons } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { StatusBar } from 'expo-status-bar';
-import { useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Image, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInputInstance, View } from 'react-native';
+import { Image, Keyboard, ScrollView, ScrollViewInstance, StyleSheet, Text, TextInputInstance, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { z } from 'zod';
 import { errorMessage } from '../api/client';
@@ -17,10 +16,37 @@ const schema = z.object({
 });
 type LoginValues = z.infer<typeof schema>;
 
+/** How far the white card sits over the teal header. */
+const CARD_OVERLAP = 48;
+
 export function LoginScreen() {
   const { login } = useAuth();
   const insets = useSafeAreaInsets();
   const passwordRef = useRef<TextInputInstance>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+
+  const [keyboard, setKeyboard] = useState<{ top: number; height: number } | null>(null);
+  const heroHeight = useRef(0);
+  const cardBottom = useRef(0);
+
+  // Keyboard open: scroll just enough to keep both boxes and the Log in button above it.
+  const showCard = useCallback(() => {
+    if (keyboard) scrollRef.current?.scrollTo({ y: Math.max(0, cardBottom.current + spacing.md - keyboard.top) });
+  }, [keyboard]);
+  useEffect(() => {
+    // Wait a moment so the extra bottom padding is laid out before we scroll.
+    const t = setTimeout(showCard, 60);
+    return () => clearTimeout(t);
+  }, [showCard]);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', (e) => setKeyboard({ top: e.endCoordinates.screenY, height: e.endCoordinates.height }));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(null));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
   const {
     control,
     handleSubmit,
@@ -40,14 +66,19 @@ export function LoginScreen() {
   });
 
   return (
-    // Android is edge-to-edge (window no longer resizes), so padding is needed on both platforms.
-    <KeyboardAvoidingView behavior="padding" style={styles.safe}>
+    <View style={styles.safe}>
       <StatusBar style="light" />
       <ScrollView
-        contentContainerStyle={[styles.container, { paddingBottom: insets.bottom + spacing.xl }]}
+        ref={scrollRef}
+        contentContainerStyle={[styles.container, { paddingBottom: (keyboard?.height ?? insets.bottom) + spacing.xl }]}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={[styles.hero, { paddingTop: insets.top + spacing.xxl }]}>
+        <View
+          style={[styles.hero, { paddingTop: insets.top + spacing.xxl }]}
+          onLayout={(e) => {
+            heroHeight.current = e.nativeEvent.layout.height;
+          }}
+        >
           <View style={styles.logoWrap}>
             <Image source={require('../../assets/icon.png')} style={styles.logo} accessibilityIgnoresInvertColors />
           </View>
@@ -58,9 +89,15 @@ export function LoginScreen() {
         </View>
 
         <View style={styles.body}>
-          <View style={styles.card}>
+          <View
+            style={styles.card}
+            onLayout={(e) => {
+              // The card starts where the header ends, less the overlap. An error message makes it taller.
+              cardBottom.current = heroHeight.current - CARD_OVERLAP + e.nativeEvent.layout.height;
+              showCard();
+            }}
+          >
             <Text style={styles.cardTitle}>Welcome back</Text>
-            <Text style={styles.cardSubtitle}>Log in to open your shop’s khata</Text>
 
             {errors.root?.message && <Banner tone="error" message={errors.root.message} />}
 
@@ -113,14 +150,10 @@ export function LoginScreen() {
             />
           </View>
 
-          <View style={styles.footer}>
-            <Ionicons name="shield-checkmark-outline" size={16} color={colors.textMuted} />
-            <Text style={styles.footerText}>You’ll stay logged in on this phone</Text>
-          </View>
           <Text style={[styles.footerText, styles.help]}>Forgot your password? Ask your Khata admin to reset it.</Text>
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -131,7 +164,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.primary,
     paddingHorizontal: spacing.xl,
-    paddingBottom: spacing.xxl + 48, // room for the card to overlap
+    paddingBottom: spacing.xxl + CARD_OVERLAP, // room for the card to overlap
   },
   logoWrap: {
     borderRadius: radius.lg + 4,
@@ -151,7 +184,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
     textAlign: 'center',
   },
-  body: { flex: 1, paddingHorizontal: spacing.xl, marginTop: -48 },
+  body: { flex: 1, paddingHorizontal: spacing.xl, marginTop: -CARD_OVERLAP },
   card: {
     backgroundColor: colors.background,
     borderRadius: radius.lg,
@@ -160,20 +193,7 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
   },
   loginButton: { marginTop: spacing.sm },
-  cardTitle: { fontSize: font.heading, fontWeight: '700', color: colors.text },
-  cardSubtitle: {
-    fontSize: font.label,
-    color: colors.textMuted,
-    marginTop: 2,
-    marginBottom: spacing.lg,
-  },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    marginTop: spacing.xl,
-  },
+  cardTitle: { fontSize: font.heading, fontWeight: '700', color: colors.text, marginBottom: spacing.lg },
   footerText: { fontSize: font.small, color: colors.textMuted },
-  help: { textAlign: 'center', marginTop: spacing.sm },
+  help: { textAlign: 'center', marginTop: spacing.xl },
 });

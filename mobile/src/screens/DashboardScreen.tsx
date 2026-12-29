@@ -1,5 +1,7 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useLayoutEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorMessage } from '../api/client';
 import { useDashboard } from '../api/hooks';
 import { useAuth } from '../auth/AuthContext';
@@ -10,7 +12,7 @@ import { Screen } from '../components/Screen';
 import { HeroStat, StatStrip } from '../components/StatCard';
 import { Button, ErrorState, IconButton, Loading, SectionTitle } from '../components/ui';
 import type { TabScreenProps } from '../navigation/types';
-import { colors, font, spacing } from '../theme';
+import { colors, font, gutter, radius, spacing } from '../theme';
 import { formatDate, todayString } from '../utils/dates';
 import { formatINR, formatKg, receivedSplit } from '../utils/money';
 import { usePullToRefresh } from '../utils/usePullToRefresh';
@@ -18,6 +20,8 @@ import { usePullToRefresh } from '../utils/usePullToRefresh';
 export function DashboardScreen({ navigation }: TabScreenProps<'Dashboard'>) {
   const { logout } = useAuth();
   const [date, setDate] = useState(todayString());
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { top } = useSafeAreaInsets();
   const { data, isLoading, error, refetch } = useDashboard(date);
   const pull = usePullToRefresh(refetch);
 
@@ -28,38 +32,46 @@ export function DashboardScreen({ navigation }: TabScreenProps<'Dashboard'>) {
           <IconButton
             icon="ellipsis-vertical"
             label="Settings"
-            onPress={() =>
-              Alert.alert('Settings', undefined, [
-                {
-                  text: 'Change password',
-                  onPress: () => navigation.navigate('ChangePassword'),
-                },
-                {
-                  text: 'Log out',
-                  style: 'destructive',
-                  onPress: () =>
-                    Alert.alert('Log out?', 'You will need your password to log in again.', [
-                      { text: 'Cancel', style: 'cancel' },
-                      {
-                        text: 'Log out',
-                        style: 'destructive',
-                        onPress: () => void logout(),
-                      },
-                    ]),
-                },
-                { text: 'Cancel', style: 'cancel' },
-              ])
-            }
+            onPress={() => setMenuOpen(true)}
           />
         </View>
       ),
     });
-  }, [navigation, logout]);
+  }, [navigation]);
+
+  const confirmLogout = () =>
+    Alert.alert('Log out?', 'You will need your password to log in again.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Log out', style: 'destructive', onPress: () => void logout() },
+    ]);
 
   const isToday = date === todayString();
 
   return (
     <Screen {...pull}>
+      <Modal visible={menuOpen} transparent statusBarTranslucent navigationBarTranslucent animationType="fade" onRequestClose={() => setMenuOpen(false)}>
+        <Pressable style={styles.menuOverlay} accessibilityLabel="Close menu" onPress={() => setMenuOpen(false)} />
+        <View style={[styles.menu, { top: top + 52 }]}>
+          <MenuItem
+            icon="key-outline"
+            label="Change password"
+            onPress={() => {
+              setMenuOpen(false);
+              navigation.navigate('ChangePassword');
+            }}
+          />
+          <MenuItem
+            icon="log-out-outline"
+            label="Log out"
+            color={colors.danger}
+            onPress={() => {
+              setMenuOpen(false);
+              // iOS drops an alert opened while the menu is still closing.
+              setTimeout(confirmLogout, 350);
+            }}
+          />
+        </View>
+      </Modal>
       {isLoading ? (
         <Loading />
       ) : error || !data ? (
@@ -107,7 +119,6 @@ export function DashboardScreen({ navigation }: TabScreenProps<'Dashboard'>) {
           />
           {data.day.totalReceived > data.day.totalSales && <Text style={styles.stripNote}>Received includes old dues paid that day.</Text>}
 
-          <SectionTitle>Recent activity</SectionTitle>
           <RecentActivity
             sales={data.recentSales}
             payments={data.recentPayments}
@@ -127,7 +138,20 @@ export function DashboardScreen({ navigation }: TabScreenProps<'Dashboard'>) {
   );
 }
 
+function MenuItem({ icon, label, color = colors.text, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; color?: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surface }]}>
+      <Ionicons name={icon} size={20} color={color} />
+      <Text style={[styles.menuText, { color }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  menuOverlay: { ...StyleSheet.absoluteFill, backgroundColor: colors.overlay },
+  menu: { position: 'absolute', right: gutter, minWidth: 220, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.background },
+  menuItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52, paddingHorizontal: spacing.lg },
+  menuText: { fontSize: font.body + 1, fontWeight: '600' },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',

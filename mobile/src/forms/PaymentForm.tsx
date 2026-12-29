@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useRef } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TextInputInstance, View } from 'react-native';
 import { z } from 'zod';
 import type { PaymentInput } from '../api/types';
 import { DateField } from '../components/DateField';
@@ -72,6 +73,7 @@ export function PaymentForm({
     resolver: zodResolver(makeSchema(canPayMore ? maxPaise : duePaise, canPayMore ? maxLabel! : dueLabel)),
     defaultValues: { amount: '', paymentMode: 'CASH', paymentDate: todayString(), transactionReference: '', cashAmount: '', ...initial },
   });
+  const cashPartRef = useRef<TextInputInstance>(null);
   const mode = useWatch({ control, name: 'paymentMode' });
   const amount = useWatch({ control, name: 'amount' });
   const amountPaise = toPaise(amount) ?? 0;
@@ -132,7 +134,11 @@ export function PaymentForm({
           render={({ field }) => (
             <Segmented<PaymentFormValues['paymentMode']>
               value={field.value}
-              onChange={field.onChange}
+              onChange={(m) => {
+                field.onChange(m);
+                // Split needs one more number: go straight to its box once it is drawn.
+                if (m === 'SPLIT') setTimeout(() => cashPartRef.current?.focus(), 100);
+              }}
               options={[
                 { value: 'CASH', label: 'Cash' },
                 { value: 'ONLINE', label: 'Online' },
@@ -152,6 +158,7 @@ export function PaymentForm({
                 name="cashAmount"
                 render={({ field }) => (
                   <Input
+                    ref={cashPartRef}
                     value={field.value}
                     onChangeText={field.onChange}
                     onBlur={field.onBlur}

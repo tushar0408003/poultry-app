@@ -96,7 +96,6 @@ export function PaymentRow({
         <Text style={styles.sub}>
           {formatDateShort(payment.paymentDate)}
           {showCustomer ? ` · ${mode}` : ''}
-          {payment.source === 'SALE_ENTRY' ? ' · with sale' : ''}
           {payment.transactionReference ? ` · Ref ${payment.transactionReference}` : ''}
         </Text>
         {payment.covers ? <Text style={styles.sub}>Paid {payment.covers}</Text> : null}

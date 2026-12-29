@@ -116,7 +116,6 @@ export function CustomerPicker({
               else if (typed && !isFetching && data?.length === 0) setAdding(true);
             }}
           />
-          {enterPick && <Text style={styles.enterHint}>Press Enter to choose {enterPick.ownerName}</Text>}
 
           {createCustomer.error && (
             <View style={{ marginTop: spacing.md }}>
@@ -205,7 +204,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   boxText: { flex: 1, fontSize: font.body + 1, color: colors.text, marginLeft: spacing.sm, fontWeight: '600' },
-  enterHint: { fontSize: font.small, color: colors.textMuted, marginTop: spacing.xs },
   modal: { flex: 1, backgroundColor: colors.background, padding: spacing.lg, paddingHorizontal: gutter },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.md },
   headerTitle: { fontSize: font.title, fontWeight: '700', color: colors.text },

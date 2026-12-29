@@ -7,7 +7,7 @@ import { formatDateShort } from '../utils/dates';
 import { formatINR, formatKg } from '../utils/money';
 import { mergeReceipts, type Receipt } from '../utils/receipts';
 import { SaleBadge } from './ledger';
-import { Avatar, Card, EmptyState, Segmented } from './ui';
+import { Avatar, Card, EmptyState, SectionTitle, Segmented } from './ui';
 
 type Tab = 'sales' | 'payments';
 
@@ -39,6 +39,20 @@ export function RecentActivity({
 
   return (
     <>
+      <SectionTitle
+        right={
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={tab === 'sales' ? 'See all sales' : 'See all payments'}
+            hitSlop={14}
+            onPress={tab === 'sales' ? onSeeAllSales : onSeeAllPayments}
+          >
+            <Text style={styles.seeAll}>See all →</Text>
+          </Pressable>
+        }
+      >
+        Recent activity
+      </SectionTitle>
       <Segmented
         value={tab}
         onChange={setTab}
@@ -52,28 +66,12 @@ export function RecentActivity({
           sales.length === 0 ? (
             <EmptyState icon="receipt-outline" message="No sales recorded yet." action={{ label: 'Add your first sale', onPress: onAddSale }} />
           ) : (
-            <>
-              {sales.map((s, i) => (
-                <SaleItem key={s.id} sale={s} last={i === sales.length - 1} onPress={() => onOpenSale(s.id)} />
-              ))}
-              <Pressable onPress={onSeeAllSales} style={({ pressed }) => [styles.footer, pressed && styles.pressed]} accessibilityRole="button">
-                <Text style={styles.footerText}>See all sales</Text>
-                <Ionicons name="chevron-forward" size={18} color={colors.primary} />
-              </Pressable>
-            </>
+            sales.map((s, i) => <SaleItem key={s.id} sale={s} last={i === sales.length - 1} onPress={() => onOpenSale(s.id)} />)
           )
         ) : receipts.length === 0 ? (
           <EmptyState icon="wallet-outline" message="No payments received yet." />
         ) : (
-          <>
-            {receipts.map((p, i) => (
-              <PaymentItem key={p.id} payment={p} last={i === receipts.length - 1} onPress={() => onOpenPayment(p)} />
-            ))}
-            <Pressable onPress={onSeeAllPayments} style={({ pressed }) => [styles.footer, pressed && styles.pressed]} accessibilityRole="button">
-              <Text style={styles.footerText}>See all payments</Text>
-              <Ionicons name="chevron-forward" size={18} color={colors.primary} />
-            </Pressable>
-          </>
+          receipts.map((p, i) => <PaymentItem key={p.id} payment={p} last={i === receipts.length - 1} onPress={() => onOpenPayment(p)} />)
         )}
       </Card>
     </>
@@ -116,7 +114,7 @@ function PaymentItem({ payment, last, onPress }: { payment: Receipt; last: boole
         </Text>
         <Text style={styles.sub} numberOfLines={1}>
           {formatDateShort(payment.paymentDate)} · {payment.modeLabel}
-          {payment.covers ? ` · ${payment.covers}` : payment.source === 'SALE_ENTRY' ? ' · with sale' : ''}
+          {payment.covers ? ` · ${payment.covers}` : ''}
         </Text>
       </View>
       <View style={styles.right}>
@@ -145,14 +143,5 @@ const styles = StyleSheet.create({
   right: { alignItems: 'flex-end', gap: 4, maxWidth: '40%' },
   amount: { fontSize: font.body, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
   ref: { fontSize: font.small, color: colors.textMuted },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingVertical: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  footerText: { color: colors.primary, fontWeight: '700', fontSize: font.label },
+  seeAll: { color: colors.primary, fontWeight: '700', fontSize: font.label },
 });
