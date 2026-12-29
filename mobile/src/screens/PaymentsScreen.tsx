@@ -123,13 +123,13 @@ export function PaymentsScreen({ navigation }: RootScreenProps<"Payments">) {
 
   return (
     <FlatList
-      style={{ backgroundColor: colors.background }}
+      style={{ backgroundColor: colors.canvas }}
       data={payments}
       keyExtractor={(p) => p.id}
       ListHeaderComponent={header}
       contentContainerStyle={{ paddingBottom: listBottom }}
       renderItem={({ item: p }) => (
-        <View style={{ paddingHorizontal: gutter }}>
+        <View style={{ paddingHorizontal: gutter, backgroundColor: colors.background }}>
           <PaymentRow
             payment={p}
             showCustomer

@@ -2,7 +2,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Image, Platform, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/ui';
-import { brand, colors, font, spacing } from '../theme';
+import { colors, font, spacing } from '../theme';
 import { useAuth } from './AuthContext';
 
 const RELOCK_AFTER_MS = 60_000;
@@ -70,7 +70,7 @@ export function AppLock({ children }: { children: ReactNode }) {
           <Image source={require('../../assets/icon.png')} style={styles.logo} accessibilityIgnoresInvertColors />
           <Text style={styles.title}>Khata is locked</Text>
           <Text style={styles.subtitle}>{failed ? 'Not recognised. Try again.' : Platform.OS === 'ios' ? 'Unlock with Face ID or your passcode' : 'Unlock with your fingerprint or phone PIN'}</Text>
-          <Button title="Unlock" icon={Platform.OS === 'ios' ? 'lock-open-outline' : 'finger-print'} onPress={() => void unlock()} style={styles.unlock} />
+          <Button title="Unlock" icon={Platform.OS === 'ios' ? 'lock-open-outline' : 'finger-print'} onPress={() => void unlock()} />
           <Button title="Log out" variant="secondary" onPress={() => void logout()} />
         </View>
       )}
@@ -82,13 +82,12 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   overlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: brand.cream,
+    backgroundColor: colors.canvas,
     justifyContent: 'center',
     padding: spacing.xl,
     gap: spacing.md,
   },
   logo: { width: 80, height: 80, borderRadius: 18, alignSelf: 'center', marginBottom: spacing.sm },
-  title: { fontSize: font.heading, fontWeight: '800', color: brand.main, textAlign: 'center' },
+  title: { fontSize: font.heading, fontWeight: '700', color: colors.text, textAlign: 'center' },
   subtitle: { fontSize: font.body, color: colors.textMuted, textAlign: 'center', marginBottom: spacing.lg },
-  unlock: { backgroundColor: brand.main, borderColor: brand.main },
 });

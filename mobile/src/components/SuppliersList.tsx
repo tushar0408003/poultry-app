@@ -21,7 +21,7 @@ export function SuppliersList({ onOpen }: { onOpen: (id: string) => void }) {
 
   return (
     <FlatList
-      style={{ backgroundColor: colors.background }}
+      style={{ backgroundColor: colors.canvas }}
       data={data ?? []}
       keyExtractor={(s) => s.id}
       contentContainerStyle={{ paddingBottom: listBottom }}
@@ -53,7 +53,8 @@ export function SuppliersList({ onOpen }: { onOpen: (id: string) => void }) {
           <View style={{ flex: 1 }}>
             <Text style={styles.name}>{item.ownerName}</Text>
             <Text style={styles.sub}>
-              {formatINR(item.rate)}/kg · {formatKg(item.weight)}
+              {item.rate > 0 ? `${formatINR(item.rate)}/kg · ` : ''}
+              {formatKg(item.weight)}
               {item.phone ? ` · ${item.phone}` : ''}
             </Text>
           </View>
@@ -72,8 +73,8 @@ export function SuppliersList({ onOpen }: { onOpen: (id: string) => void }) {
 const styles = StyleSheet.create({
   header: { padding: spacing.lg, paddingHorizontal: gutter, gap: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },
   summary: { color: colors.textMuted, fontSize: font.small },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.lg, paddingHorizontal: gutter, borderBottomWidth: 1, borderBottomColor: colors.border },
+  row: { backgroundColor: colors.background, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.lg, paddingHorizontal: gutter, borderBottomWidth: 1, borderBottomColor: colors.border },
   name: { fontSize: font.body + 1, fontWeight: '700', color: colors.text },
   sub: { fontSize: font.small, color: colors.textMuted, marginTop: 2 },
-  due: { fontSize: font.body + 1, fontWeight: '700', color: colors.due },
+  due: { fontSize: font.body + 1, fontWeight: '700', color: colors.due, fontVariant: ['tabular-nums'] },
 });

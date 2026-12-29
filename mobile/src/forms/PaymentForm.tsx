@@ -207,7 +207,7 @@ export function PaymentForm({
         </Text>
       )}
 
-      <Button title={submitLabel} variant="success" icon="checkmark" onPress={submit} loading={isSubmitting} />
+      <Button title={submitLabel} icon="checkmark" onPress={submit} loading={isSubmitting} />
     </View>
   );
 }

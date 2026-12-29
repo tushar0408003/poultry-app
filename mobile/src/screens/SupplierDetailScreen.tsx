@@ -91,7 +91,7 @@ export function SupplierDetailScreen({ route, navigation }: RootScreenProps<'Sup
         </View>
         <View style={styles.actions}>
           {s.balance > 0 && (
-            <Button title="Pay" variant="success" icon="cash-outline" onPress={() => navigation.navigate('PaySupplier', { supplierId: id })} style={styles.action} />
+            <Button title="Pay" icon="cash-outline" onPress={() => navigation.navigate('PaySupplier', { supplierId: id })} style={styles.action} />
           )}
           <Button
             title="Balance sheet"
@@ -106,19 +106,19 @@ export function SupplierDetailScreen({ route, navigation }: RootScreenProps<'Sup
       <View style={{ height: spacing.md }} />
       <StatStrip
         items={[
-          { label: 'Rate', value: `${formatINR(supplier.rate)}/kg` },
+          ...(supplier.rate > 0 ? [{ label: 'Rate', value: `${formatINR(supplier.rate)}/kg` }] : []),
           { label: 'Bought', value: formatKg(s.weight), footnote: `${s.purchasesCount} purchase${s.purchasesCount === 1 ? '' : 's'}` },
         ]}
       />
-      <Button title="Add purchase" icon="add-circle-outline" onPress={() => navigation.navigate('PurchaseForm', { supplierId: id })} style={{ marginTop: spacing.md }} />
+      <Button title="Add purchase" variant={s.balance > 0 ? 'secondary' : 'primary'} icon="add-circle-outline" onPress={() => navigation.navigate('PurchaseForm', { supplierId: id })} style={{ marginTop: spacing.md }} />
 
       <SectionTitle>History</SectionTitle>
       <Segmented
         value={tab}
         onChange={setTab}
         options={[
-          { value: 'purchases', label: `Purchases (${s.purchasesCount})` },
-          { value: 'payments', label: `Payments (${s.paymentsCount})` },
+          { value: 'purchases', label: `Purchases · ${s.purchasesCount}` },
+          { value: 'payments', label: `Payments · ${s.paymentsCount}` },
         ]}
       />
       <Card style={styles.list}>
@@ -130,8 +130,8 @@ export function SupplierDetailScreen({ route, navigation }: RootScreenProps<'Sup
           ) : purchaseItems.length === 0 ? (
             <EmptyState message="No purchases yet." />
           ) : (
-            purchaseItems.map((p) => (
-              <PurchaseRow key={p.id} purchase={p} onPress={() => navigation.navigate('PurchaseForm', { supplierId: id, id: p.id })} />
+            purchaseItems.map((p, i) => (
+              <PurchaseRow key={p.id} purchase={p} last={i === purchaseItems.length - 1} onPress={() => navigation.navigate('PurchaseForm', { supplierId: id, id: p.id })} />
             ))
           )
         ) : payments.isLoading ? (
@@ -141,7 +141,7 @@ export function SupplierDetailScreen({ route, navigation }: RootScreenProps<'Sup
         ) : !payments.data?.length ? (
           <EmptyState message={s.paidAtPurchase > 0 ? 'No separate payments yet. Amounts paid with purchases are in the Purchases list.' : 'No payments yet.'} />
         ) : (
-          payments.data.map((p) => <PaymentRow key={p.id} payment={p} onPress={() => confirmDeletePayment(p)} />)
+          payments.data.map((p, i, all) => <PaymentRow key={p.id} payment={p} last={i === all.length - 1} onPress={() => confirmDeletePayment(p)} />)
         )}
       </Card>
       {tab === 'purchases' && purchases.hasNextPage && (
@@ -158,10 +158,10 @@ export function SupplierDetailScreen({ route, navigation }: RootScreenProps<'Sup
   );
 }
 
-function PurchaseRow({ purchase: p, onPress }: { purchase: Purchase; onPress: () => void }) {
+function PurchaseRow({ purchase: p, last, onPress }: { purchase: Purchase; last: boolean; onPress: () => void }) {
   const paidWith = p.cashPaid + p.onlinePaid;
   return (
-    <Pressable accessibilityRole="button" style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]} onPress={onPress}>
+    <Pressable accessibilityRole="button" style={({ pressed }) => [styles.row, last && styles.lastRow, pressed && { backgroundColor: colors.surface }]} onPress={onPress}>
       <View style={{ flex: 1 }}>
         <Text style={styles.rowTitle}>{formatDate(p.purchaseDate)}</Text>
         <Text style={styles.muted}>
@@ -179,13 +179,13 @@ function PurchaseRow({ purchase: p, onPress }: { purchase: Purchase; onPress: ()
   );
 }
 
-function PaymentRow({ payment: p, onPress }: { payment: SupplierPayment; onPress: () => void }) {
+function PaymentRow({ payment: p, last, onPress }: { payment: SupplierPayment; last: boolean; onPress: () => void }) {
   return (
     // Tapping only offers to delete (there is no edit), so the row says so.
     <Pressable
       accessibilityRole="button"
       accessibilityHint="Delete this payment"
-      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}
+      style={({ pressed }) => [styles.row, last && styles.lastRow, pressed && { backgroundColor: colors.surface }]}
       onPress={onPress}
     >
       <View style={{ flex: 1 }}>
@@ -212,5 +212,6 @@ const styles = StyleSheet.create({
   action: { flex: 1 },
   list: { padding: 0, overflow: 'hidden', marginTop: spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.border },
+  lastRow: { borderBottomWidth: 0 },
   rowTitle: { fontSize: font.body + 1, fontWeight: '700', color: colors.text },
 });

@@ -71,7 +71,7 @@ export function TransactionsScreen({ navigation }: TabScreenProps<'Transactions'
 
   return (
     <FlatList
-      style={{ backgroundColor: colors.background }}
+      style={{ backgroundColor: colors.canvas }}
       data={sales}
       keyExtractor={(s) => s.id}
       ListHeaderComponent={header}

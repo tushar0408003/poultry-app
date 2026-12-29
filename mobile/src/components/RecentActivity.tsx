@@ -2,19 +2,18 @@ import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Payment, Sale } from '../api/types';
-import { colors, font, radius, spacing } from '../theme';
+import { colors, font, spacing } from '../theme';
 import { formatDateShort } from '../utils/dates';
 import { formatINR, formatKg } from '../utils/money';
 import { mergeReceipts, type Receipt } from '../utils/receipts';
-import { StatusBadge } from './ledger';
-import { SlidingThumb } from './Glass';
-import { Avatar, EmptyState } from './ui';
+import { SaleBadge } from './ledger';
+import { Avatar, Card, EmptyState, Segmented } from './ui';
 
 type Tab = 'sales' | 'payments';
 
 /**
- * Home-screen "Recent activity": recent sales and recent payments as two tabs
- * in one card, with compact, easy-to-scan rows.
+ * Home-screen "Recent activity": recent sales and recent payments as two tabs,
+ * with compact, easy-to-scan rows.
  */
 export function RecentActivity({
   sales,
@@ -39,65 +38,45 @@ export function RecentActivity({
   const receipts = mergeReceipts(payments).slice(0, 5);
 
   return (
-    <View style={styles.card}>
-      <View style={styles.tabs}>
-        <SlidingThumb index={tab === 'sales' ? 0 : 1} count={2} inset={spacing.sm} style={styles.tabThumb} />
-        <TabButton label="Sales" icon="receipt-outline" active={tab === 'sales'} onPress={() => setTab('sales')} />
-        <TabButton label="Payments" icon="wallet-outline" active={tab === 'payments'} onPress={() => setTab('payments')} />
-      </View>
-
-      {tab === 'sales' ? (
-        sales.length === 0 ? (
-          <EmptyState icon="receipt-outline" message="No sales recorded yet." action={{ label: 'Add your first sale', onPress: onAddSale }} />
+    <>
+      <Segmented
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'sales', label: 'Sales' },
+          { value: 'payments', label: 'Payments' },
+        ]}
+      />
+      <Card style={styles.card}>
+        {tab === 'sales' ? (
+          sales.length === 0 ? (
+            <EmptyState icon="receipt-outline" message="No sales recorded yet." action={{ label: 'Add your first sale', onPress: onAddSale }} />
+          ) : (
+            <>
+              {sales.map((s, i) => (
+                <SaleItem key={s.id} sale={s} last={i === sales.length - 1} onPress={() => onOpenSale(s.id)} />
+              ))}
+              <Pressable onPress={onSeeAllSales} style={({ pressed }) => [styles.footer, pressed && styles.pressed]} accessibilityRole="button">
+                <Text style={styles.footerText}>See all sales</Text>
+                <Ionicons name="chevron-forward" size={18} color={colors.primary} />
+              </Pressable>
+            </>
+          )
+        ) : receipts.length === 0 ? (
+          <EmptyState icon="wallet-outline" message="No payments received yet." />
         ) : (
           <>
-            {sales.map((s, i) => (
-              <SaleItem key={s.id} sale={s} last={i === sales.length - 1} onPress={() => onOpenSale(s.id)} />
+            {receipts.map((p, i) => (
+              <PaymentItem key={p.id} payment={p} last={i === receipts.length - 1} onPress={() => onOpenPayment(p)} />
             ))}
-            <Pressable onPress={onSeeAllSales} style={({ pressed }) => [styles.footer, pressed && styles.pressed]} accessibilityRole="button">
-              <Text style={styles.footerText}>See all sales</Text>
+            <Pressable onPress={onSeeAllPayments} style={({ pressed }) => [styles.footer, pressed && styles.pressed]} accessibilityRole="button">
+              <Text style={styles.footerText}>See all payments</Text>
               <Ionicons name="chevron-forward" size={18} color={colors.primary} />
             </Pressable>
           </>
-        )
-      ) : receipts.length === 0 ? (
-        <EmptyState icon="wallet-outline" message="No payments received yet." />
-      ) : (
-        <>
-          {receipts.map((p, i) => (
-            <PaymentItem key={p.id} payment={p} last={i === receipts.length - 1} onPress={() => onOpenPayment(p)} />
-          ))}
-          <Pressable onPress={onSeeAllPayments} style={({ pressed }) => [styles.footer, pressed && styles.pressed]} accessibilityRole="button">
-            <Text style={styles.footerText}>See all payments</Text>
-            <Ionicons name="chevron-forward" size={18} color={colors.primary} />
-          </Pressable>
-        </>
-      )}
-    </View>
-  );
-}
-
-function TabButton({
-  label,
-  icon,
-  active,
-  onPress,
-}: {
-  label: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  active: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="tab"
-      accessibilityState={{ selected: active }}
-      onPress={onPress}
-      style={styles.tab}
-    >
-      <Ionicons name={icon} size={18} color={active ? colors.primary : colors.textMuted} />
-      <Text style={[styles.tabText, active && styles.tabTextActive]}>{label}</Text>
-    </Pressable>
+        )}
+      </Card>
+    </>
   );
 }
 
@@ -118,7 +97,7 @@ function SaleItem({ sale, last, onPress }: { sale: Sale; last: boolean; onPress:
         <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit>
           {formatINR(sale.totalAmount)}
         </Text>
-        <StatusBadge status={sale.status} />
+        <SaleBadge sale={sale} />
       </View>
     </Pressable>
   );
@@ -155,39 +134,7 @@ function PaymentItem({ payment, last, onPress }: { payment: Receipt; last: boole
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.background,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    overflow: 'hidden',
-  },
-  tabs: {
-    flexDirection: 'row',
-    padding: spacing.sm,
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  tab: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    minHeight: 44,
-  },
-  tabThumb: {
-    borderRadius: radius.md,
-    backgroundColor: colors.background,
-    shadowColor: '#101828',
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 2,
-  },
-  tabText: { fontSize: font.label, fontWeight: '600', color: colors.textMuted },
-  tabTextActive: { color: colors.text, fontWeight: '700' },
+  card: { padding: 0, overflow: 'hidden', marginTop: spacing.md },
   item: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, paddingHorizontal: spacing.lg, gap: spacing.md },
   divider: { borderBottomWidth: 1, borderBottomColor: colors.border },
   pressed: { backgroundColor: colors.surface },
@@ -196,7 +143,7 @@ const styles = StyleSheet.create({
   title: { fontSize: font.body, fontWeight: '700', color: colors.text },
   sub: { fontSize: font.small, color: colors.textMuted, marginTop: 2 },
   right: { alignItems: 'flex-end', gap: 4, maxWidth: '40%' },
-  amount: { fontSize: font.body, fontWeight: '800', color: colors.text },
+  amount: { fontSize: font.body, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
   ref: { fontSize: font.small, color: colors.textMuted },
   footer: {
     flexDirection: 'row',

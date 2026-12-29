@@ -103,5 +103,5 @@ const styles = StyleSheet.create({
   },
   text: { flex: 1, color: '#fff', fontSize: font.label, fontWeight: '600' },
   undo: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm },
-  undoText: { color: '#9DB8FF', fontSize: font.label, fontWeight: '800' },
+  undoText: { color: colors.onPrimaryMuted, fontSize: font.label, fontWeight: '800' },
 });

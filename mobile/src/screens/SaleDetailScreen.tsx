@@ -107,7 +107,6 @@ export function SaleDetailScreen({ route, navigation }: RootScreenProps<'SaleDet
         {due > 0 && (
           <Button
             title={`Receive ${paiseToINR(due)}`}
-            variant="success"
             icon="cash-outline"
             onPress={() => navigation.navigate('AddPayment', { saleId: id })}
           />
@@ -119,10 +118,11 @@ export function SaleDetailScreen({ route, navigation }: RootScreenProps<'SaleDet
         {sale.payments.length === 0 ? (
           <Text style={styles.none}>No payments received yet.</Text>
         ) : (
-          sale.payments.map((p) => (
+          sale.payments.map((p, i) => (
             <PaymentRow
               key={p.id}
               payment={p}
+              last={i === sale.payments.length - 1}
               // Money received with the sale is part of the sale; other payments open on their own (delete is there).
               onPress={() => (p.source === 'SALE_ENTRY' ? navigation.navigate('EditSale', { id }) : navigation.navigate('EditPayment', { id: p.id }))}
             />
@@ -152,6 +152,7 @@ const styles = StyleSheet.create({
     padding: spacing.sm,
     paddingHorizontal: spacing.lg,
     marginBottom: spacing.md,
+    backgroundColor: colors.background,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.lg,

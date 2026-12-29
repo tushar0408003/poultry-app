@@ -29,7 +29,7 @@ export function CustomersScreen({ navigation, route }: TabScreenProps<'Customers
   }, [navigation, isSuppliers]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       <View style={styles.toggle}>
         <Segmented
           value={section}
@@ -72,7 +72,7 @@ function CustomersList({ onOpen }: { onOpen: (id: string) => void }) {
 
   return (
     <FlatList
-      style={{ backgroundColor: colors.background }}
+      style={{ backgroundColor: colors.canvas }}
       data={sorted}
       keyExtractor={(c) => c.id}
       contentContainerStyle={{ paddingBottom: listBottom }}
@@ -115,8 +115,11 @@ function CustomersList({ onOpen }: { onOpen: (id: string) => void }) {
               {item.phone ? ` · ${item.phone}` : ''}
             </Text>
           </View>
-          <Text style={[styles.due, item.stats.outstandingBalance === 0 && { color: colors.received }]}>
-            {item.stats.outstandingBalance > 0 ? `${formatINR(item.stats.outstandingBalance)} due` : 'No dues'}
+          <Text
+            // The list header says "Total due"; a screen reader still needs the word on each row.
+            accessibilityLabel={item.stats.outstandingBalance > 0 ? `${formatINR(item.stats.outstandingBalance)} due` : undefined}
+            style={[styles.due, item.stats.outstandingBalance === 0 && { color: colors.received }]}>
+            {item.stats.outstandingBalance > 0 ? `${formatINR(item.stats.outstandingBalance)}` : 'No dues'}
           </Text>
         </Pressable>
       )}
@@ -128,10 +131,10 @@ const styles = StyleSheet.create({
   toggle: { paddingHorizontal: gutter, paddingTop: spacing.md },
   header: { padding: spacing.lg, paddingHorizontal: gutter, gap: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },
   summary: { color: colors.textMuted, fontSize: font.small },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.lg, paddingHorizontal: gutter, borderBottomWidth: 1, borderBottomColor: colors.border },
+  row: { backgroundColor: colors.background, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.lg, paddingHorizontal: gutter, borderBottomWidth: 1, borderBottomColor: colors.border },
   name: { fontSize: font.body + 1, fontWeight: '700', color: colors.text },
   sub: { fontSize: font.small, color: colors.textMuted, marginTop: 2 },
-  due: { fontSize: font.body + 1, fontWeight: '700', color: colors.due },
+  due: { fontSize: font.body + 1, fontWeight: '700', color: colors.due, fontVariant: ['tabular-nums'] },
   fab: {
     position: 'absolute',
     right: gutter,

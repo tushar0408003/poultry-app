@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, font, spacing } from '../theme';
+import { colors, font, radius, spacing } from '../theme';
 import { addMonthsString, formatDate, formatDateShort, formatMonth, monthGrid } from '../utils/dates';
 
 /** iPhone copy of Android's date dialog, so both phones look the same. Dates are "YYYY-MM-DD". Mount it to open it. */
@@ -109,7 +109,7 @@ export function CalendarDialog({
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: colors.overlay, alignItems: 'center', justifyContent: 'center' },
-  dialog: { width: 300, backgroundColor: colors.background, borderRadius: 4, overflow: 'hidden' },
+  dialog: { width: 300, backgroundColor: colors.background, borderRadius: radius.lg, overflow: 'hidden' },
   header: { backgroundColor: colors.primary, paddingHorizontal: 24, paddingVertical: spacing.lg },
   year: { fontSize: font.body + 2, fontWeight: '500', color: 'rgba(255, 255, 255, 0.75)' },
   date: { fontSize: 32, fontWeight: '500', color: colors.primaryText },

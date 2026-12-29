@@ -55,7 +55,7 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 
 // ---------- Button ----------
 
-type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'success';
+type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'inverse';
 
 export function Button({
   title,
@@ -76,8 +76,9 @@ export function Button({
 }) {
   const palette = {
     primary: { bg: colors.primary, fg: colors.primaryText, border: colors.primary },
-    success: { bg: colors.received, fg: '#fff', border: colors.received },
-    secondary: { bg: colors.background, fg: colors.text, border: colors.border },
+    /** For use on a brand-coloured card. */
+    inverse: { bg: colors.background, fg: colors.primary, border: colors.background },
+    secondary: { bg: colors.background, fg: colors.text, border: colors.inputBorder },
     danger: { bg: colors.background, fg: colors.danger, border: colors.danger },
   }[variant];
   const inactive = disabled || loading;
@@ -315,7 +316,7 @@ export function EmptyState({
 }) {
   return (
     <View style={styles.center}>
-      <Ionicons name={icon} size={40} color={colors.border} />
+      <Ionicons name={icon} size={40} color={colors.textMuted} />
       <Text style={[styles.muted, { textAlign: 'center', marginTop: spacing.md }]}>{message}</Text>
       {action && <Button title={action.label} icon="add" onPress={action.onPress} style={{ marginTop: spacing.lg, alignSelf: 'stretch' }} />}
     </View>
@@ -338,18 +339,18 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: font.title - 2, fontWeight: '700', color: colors.text },
   muted: { fontSize: font.small, color: colors.textMuted },
   avatar: { backgroundColor: colors.primaryBg, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: colors.primary, fontWeight: '800' },
-  card: { backgroundColor: colors.background, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: spacing.lg },
+  avatarText: { color: colors.primaryDark, fontWeight: '700' },
+  card: { backgroundColor: colors.background, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.lg },
   button: {
     minHeight: touch.minHeight,
     borderRadius: radius.md,
-    borderWidth: 1.5,
+    borderWidth: 1,
     paddingHorizontal: spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonText: { fontSize: font.body + 1, fontWeight: '700' },
+  buttonText: { fontSize: font.body + 1, fontWeight: '600' },
   iconButton: { padding: spacing.sm },
   field: { marginBottom: spacing.lg },
   label: { fontSize: font.label, fontWeight: '600', color: colors.text, marginBottom: spacing.xs + 2 },
@@ -359,8 +360,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: touch.minHeight,
-    borderWidth: 1.5,
-    borderColor: colors.border,
+    borderWidth: 1,
+    borderColor: colors.inputBorder,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     backgroundColor: colors.background,
@@ -392,7 +393,7 @@ const styles = StyleSheet.create({
   chipText: { fontSize: font.small + 1, fontWeight: '600', flexShrink: 1 },
   row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.sm },
   rowLabel: { fontSize: font.body, color: colors.textMuted },
-  rowValue: { fontSize: font.body, color: colors.text, fontWeight: '600' },
+  rowValue: { fontSize: font.body, color: colors.text, fontWeight: '600', fontVariant: ['tabular-nums'] },
   bold: { fontWeight: '700', color: colors.text },
   divider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.sm },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, minHeight: 200 },

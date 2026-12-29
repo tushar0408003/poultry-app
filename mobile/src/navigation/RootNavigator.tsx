@@ -37,7 +37,7 @@ const Tab = createBottomTabNavigator<TabParamList>();
 const TAB_ICONS: Record<keyof TabParamList, keyof typeof Ionicons.glyphMap> = {
   Dashboard: 'home',
   Customers: 'people',
-  AddSale: 'add',
+  AddSale: 'add-circle',
   Transactions: 'list',
   Reports: 'bar-chart',
 };
@@ -50,31 +50,31 @@ function MainTabs() {
       // Switching tabs refetches what's on screen, so totals entered elsewhere (or on another phone) show up.
       screenListeners={{ focus: () => void queryClient.invalidateQueries() }}
       screenOptions={({ route }) => ({
-        headerTitleStyle: { fontSize: 18, fontWeight: '700' },
+        headerTitleStyle: { fontSize: 22, fontWeight: '700' },
         headerShadowVisible: false,
         // Only the tab bar highlight moves: a cross-fade shows both tabs at once (a ghost image) and feels like lag.
         animation: 'none',
         // Hidden tabs stay mounted; freezing them stops background re-renders while another tab is in use.
         freezeOnBlur: true,
-        tabBarIcon: ({ color, focused }) => (
+        tabBarIcon: ({ color, focused, size }) => (
           <Ionicons
             name={focused ? TAB_ICONS[route.name] : (`${TAB_ICONS[route.name]}-outline` as keyof typeof Ionicons.glyphMap)}
-            size={24}
+            size={size}
             color={color}
           />
         ),
       })}
     >
-      <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'Khata', tabBarLabel: 'Home', headerTitleAlign: 'left', headerTitleStyle: { fontSize: 22, fontWeight: '800' } }} />
-      <Tab.Screen name="Customers" component={CustomersScreen} />
-      <Tab.Screen name="AddSale" component={AddSaleScreen} options={{ title: 'Add Sale' }} />
+      <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'Khata', tabBarLabel: 'Home', headerTitleAlign: 'left' }} />
+      <Tab.Screen name="Customers" component={CustomersScreen} options={{ tabBarLabel: 'Customers' }} />
+      <Tab.Screen name="AddSale" component={AddSaleScreen} options={{ title: 'Add sale' }} />
       <Tab.Screen name="Transactions" component={TransactionsScreen} options={{ title: 'Sales' }} />
       <Tab.Screen name="Reports" component={ReportsScreen} />
     </Tab.Navigator>
   );
 }
 
-const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: colors.background, primary: colors.primary } };
+const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: colors.canvas, card: colors.canvas, text: colors.text, border: colors.border, primary: colors.primary } };
 
 export function RootNavigator() {
   const { status } = useAuth();

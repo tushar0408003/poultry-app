@@ -7,7 +7,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "description": "Khata – Poultry Sales & Balance",
-    "primaryColor": "#B91C1C",
+    "primaryColor": "#0F766E",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.tusharjakhar.poultryledger"
@@ -32,7 +32,7 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 220,
-          "backgroundColor": "#FFF4E0"
+          "backgroundColor": "#F4F6F6"
         }
       ],
       "expo-secure-store",

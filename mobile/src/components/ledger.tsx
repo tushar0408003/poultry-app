@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Payment, PaymentStatus, Sale } from '../api/types';
 import { colors, font, gutter, radius, spacing } from '../theme';
 import { formatDateShort } from '../utils/dates';
-import { formatINR, formatKg, paiseToINR, saleDuePaise, salePaidPaise } from '../utils/money';
+import { formatINR, formatKg, paiseToINR, saleDuePaise } from '../utils/money';
 
 const STATUS_STYLE: Record<PaymentStatus, { fg: string; bg: string; label: string }> = {
   PAID: { fg: colors.received, bg: colors.receivedBg, label: 'Paid' },
@@ -21,18 +21,32 @@ export function StatusBadge({ status }: { status: PaymentStatus }) {
   );
 }
 
-/** One sale in a list: customer (or date), weight, total and status; a part-paid sale also shows what is still due. */
+/** Status of a sale in a list. A part-paid sale shows the amount still due, which says more than "Part paid". */
+export function SaleBadge({ sale }: { sale: Sale }) {
+  if (sale.status !== 'PARTIAL') return <StatusBadge status={sale.status} />;
+  const s = STATUS_STYLE.PARTIAL;
+  return (
+    <View style={[styles.badge, { backgroundColor: s.bg }]}>
+      <Text style={[styles.badgeText, { color: s.fg }]}>{paiseToINR(saleDuePaise(sale))} due</Text>
+    </View>
+  );
+}
+
+/** One sale in a list: customer (or date), weight, total and status. */
 export function SaleRow({
   sale,
   onPress,
   showCustomer = true,
+  last,
 }: {
   sale: Sale;
   onPress: () => void;
   showCustomer?: boolean;
+  /** Last row in a card: the card's own edge closes it. */
+  last?: boolean;
 }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, last && styles.lastRow, pressed && { backgroundColor: colors.surface }]}>
       <View style={styles.rowTop}>
         <Text style={styles.rowTitle} numberOfLines={1}>
           {showCustomer ? (sale.customer?.ownerName ?? 'Unknown customer') : formatDateShort(sale.saleDate)}
@@ -44,13 +58,8 @@ export function SaleRow({
           {showCustomer ? `${formatDateShort(sale.saleDate)} · ` : ''}
           {formatKg(sale.weight)}
         </Text>
-        <StatusBadge status={sale.status} />
+        <SaleBadge sale={sale} />
       </View>
-      {sale.status === 'PARTIAL' && (
-        <Text style={styles.moneyText}>
-          {paiseToINR(salePaidPaise(sale))} received · <Text style={styles.due}>{paiseToINR(saleDuePaise(sale))} due</Text>
-        </Text>
-      )}
     </Pressable>
   );
 }
@@ -59,11 +68,14 @@ export function PaymentRow({
   payment,
   showCustomer,
   onPress,
+  last,
 }: {
   payment: Payment & { covers?: string | null; modeLabel?: string };
   showCustomer?: boolean;
   /** Opens the payment to edit it. */
   onPress?: () => void;
+  /** Last row in a card: the card's own edge closes it. */
+  last?: boolean;
 }) {
   const online = payment.paymentMode === 'ONLINE';
   const mode = payment.modeLabel ?? (online ? 'Online' : 'Cash');
@@ -72,7 +84,7 @@ export function PaymentRow({
       accessibilityRole={onPress ? 'button' : undefined}
       disabled={!onPress}
       onPress={onPress}
-      style={({ pressed }) => [styles.paymentRow, pressed && { opacity: 0.7 }]}
+      style={({ pressed }) => [styles.paymentRow, last && styles.lastRow, pressed && { opacity: 0.7 }]}
     >
       <View style={[styles.modeIcon, { backgroundColor: online ? colors.onlineBg : colors.receivedBg }]}>
         <Ionicons name={online ? 'phone-portrait-outline' : 'cash-outline'} size={20} color={online ? colors.online : colors.received} />
@@ -97,15 +109,14 @@ export function PaymentRow({
 
 const styles = StyleSheet.create({
   badge: { paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill },
-  badgeText: { fontSize: font.small, fontWeight: '700' },
-  row: { paddingVertical: spacing.md, paddingHorizontal: gutter, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.background },
-  rowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
+  badgeText: { fontSize: font.small, fontWeight: '600' },
+  lastRow: { borderBottomWidth: 0 },
+  row: { gap: 4, paddingVertical: spacing.md, paddingHorizontal: gutter, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.background },
+  rowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   rowTitle: { fontSize: font.body + 1, fontWeight: '700', color: colors.text, flex: 1, marginRight: spacing.sm },
-  amount: { fontSize: font.body + 1, fontWeight: '700', color: colors.text },
+  amount: { fontSize: font.body + 1, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
   sub: { fontSize: font.small, color: colors.textMuted, flex: 1 },
-  moneyText: { fontSize: font.small, color: colors.textMuted },
   green: { color: colors.received, fontWeight: '700' },
-  due: { color: colors.due, fontWeight: '700' },
   paymentRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },
   modeIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
 });

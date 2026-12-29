@@ -91,7 +91,8 @@ function ReportBody({ report: r }: { report: Report }) {
 
   return (
     <>
-      <Text style={styles.period}>{period}</Text>
+      {/* The date box above already shows a single day. */}
+      {r.kind !== 'day' && <Text style={styles.period}>{period}</Text>}
       <View style={{ height: spacing.md }} />
 
       {/* Profit needs a cost; without purchases it would just repeat the sales figure, so show sales instead. */}
@@ -217,5 +218,5 @@ const styles = StyleSheet.create({
   profitDivider: { borderBottomWidth: 1, borderBottomColor: colors.border },
   profitLabel: { fontSize: font.body, fontWeight: '700', color: colors.text },
   profitSub: { fontSize: font.small, color: colors.textMuted, marginTop: 2 },
-  profitValue: { fontSize: font.body + 1, fontWeight: '800' },
+  profitValue: { fontSize: font.body + 1, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });

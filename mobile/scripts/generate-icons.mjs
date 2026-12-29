@@ -7,7 +7,7 @@ import sharp from 'sharp';
 
 const BRAND = new URL('../assets/brand/', import.meta.url);
 const OUT = new URL('../assets/', import.meta.url);
-const RED = '#B91C1C';
+const TEAL = '#0F766E'; // colors.primary in src/theme.ts
 const CREAM = '#FFF4E0';
 
 const svg = (name) => readFile(new URL(name, BRAND));
@@ -33,7 +33,7 @@ async function main() {
   const splash = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
     <image href="data:image/svg+xml;base64,${weight}" x="162" y="40" width="700" height="700"/>
     <text x="512" y="860" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700"
-      font-size="170" fill="${RED}">Khata</text>
+      font-size="170" fill="${TEAL}">Khata</text>
   </svg>`;
   await png(Buffer.from(splash), 1024).toFile(path('splash-icon.png'));
 

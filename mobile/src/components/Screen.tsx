@@ -13,7 +13,7 @@ const RevealContext = createContext<() => void>(() => {});
 /** Scrolls the focused input above the keyboard. Called by `Input` on focus; a no-op outside `Screen`. */
 export const useRevealFocusedInput = () => useContext(RevealContext);
 
-export const TAB_BAR_HEIGHT = 58;
+export const TAB_BAR_HEIGHT = 64;
 
 /** Distance from the screen edge to the floating tab bar. */
 export function useTabBarBottom() {
@@ -131,7 +131,7 @@ export function Screen({
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.background },
+  flex: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: spacing.lg, paddingHorizontal: gutter, paddingBottom: spacing.xxl * 2 },
   footer: {
     paddingHorizontal: gutter,

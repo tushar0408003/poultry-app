@@ -163,8 +163,9 @@ const balanceColor = (balance: number) => (balance > 0 ? colors.due : colors.rec
 
 const styles = StyleSheet.create({
   name: { fontSize: font.title, fontWeight: '800', color: colors.text, marginBottom: spacing.md },
-  list: { flex: 1, backgroundColor: colors.background },
+  list: { flex: 1, backgroundColor: colors.canvas },
   row: {
+    backgroundColor: colors.background,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
@@ -175,12 +176,12 @@ const styles = StyleSheet.create({
     borderRightWidth: 1,
     borderBottomWidth: 1,
   },
-  rowFirst: { borderTopWidth: 1, borderTopLeftRadius: radius.md, borderTopRightRadius: radius.md },
-  rowLast: { borderBottomLeftRadius: radius.md, borderBottomRightRadius: radius.md },
+  rowFirst: { borderTopWidth: 1, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
+  rowLast: { borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },
   icon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   desc: { fontSize: font.body, fontWeight: '700', color: colors.text },
   sub: { fontSize: font.small, color: colors.textMuted, marginTop: 2 },
   right: { alignItems: 'flex-end', maxWidth: '45%', flexShrink: 0 },
-  amount: { fontSize: font.body, fontWeight: '800' },
+  amount: { fontSize: font.body, fontWeight: '700', fontVariant: ['tabular-nums'] },
   note: { fontSize: font.small, color: colors.textMuted, marginTop: spacing.md },
 });

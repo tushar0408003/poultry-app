@@ -8,7 +8,7 @@ import { HeroStat, StatStrip } from '../components/StatCard';
 import { Avatar, Button, Card, EmptyState, ErrorState, IconButton, Loading, Row, Segmented, SectionTitle } from '../components/ui';
 import type { RootScreenProps } from '../navigation/types';
 import { colors, font, spacing } from '../theme';
-import { formatDate } from '../utils/dates';
+import { daysAgo } from '../utils/dates';
 import { formatINR, formatKg } from '../utils/money';
 import { mergeReceipts } from '../utils/receipts';
 import { usePullToRefresh } from '../utils/usePullToRefresh';
@@ -62,7 +62,7 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
       {customer.address ? <Text style={styles.contact}>{customer.address}</Text> : null}
 
       <HeroStat
-        label={s.outstandingBalance > 0 ? 'Owes you' : 'Balance'}
+        label={`${s.outstandingBalance > 0 ? 'Owes you' : 'Balance'}${s.lastPaymentDate ? ` · last paid ${daysAgo(s.lastPaymentDate)}` : ''}`}
         value={s.outstandingBalance > 0 ? formatINR(s.outstandingBalance) : 'No dues'}
         color={s.outstandingBalance > 0 ? colors.due : colors.received}
       >
@@ -75,7 +75,6 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
           {s.outstandingBalance > 0 && (
             <Button
               title="Receive"
-              variant="success"
               icon="cash-outline"
               onPress={() => navigation.navigate('CollectPayment', { customerId: id })}
               style={{ flex: 1 }}
@@ -108,12 +107,7 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
         items={[
           { label: 'Bought', value: formatKg(s.weight), footnote: `${s.salesCount} sale${s.salesCount === 1 ? '' : 's'}` },
           { label: 'Cash paid', value: formatINR(s.offlinePayment), color: colors.received },
-          {
-            label: 'Online paid',
-            value: formatINR(s.onlinePayment),
-            color: colors.received,
-            footnote: s.lastPaymentDate ? `Last ${formatDate(s.lastPaymentDate)}` : undefined,
-          },
+          { label: 'Online paid', value: formatINR(s.onlinePayment), color: colors.received },
         ]}
       />
 
@@ -135,11 +129,12 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
           saleItems.length === 0 ? (
             <EmptyState message="No sales yet." action={{ label: 'Add a sale', onPress: () => navigation.navigate('Main', { screen: 'AddSale' }) }} />
           ) : (
-            saleItems.map((sale) => (
+            saleItems.map((sale, i) => (
               <SaleRow
                 key={sale.id}
                 sale={sale}
                 showCustomer={false}
+                last={i === saleItems.length - 1}
                 onPress={() => navigation.navigate('SaleDetail', { id: sale.id })}
               />
             ))
@@ -148,10 +143,11 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
           <EmptyState message="No payments yet." />
         ) : (
           <View style={{ paddingHorizontal: spacing.lg }}>
-            {paymentItems.map((p) => (
+            {paymentItems.map((p, i) => (
               <PaymentRow
                 key={p.id}
                 payment={p}
+                last={i === paymentItems.length - 1}
                 onPress={() =>
                   p.source === 'SALE_ENTRY' && p.saleId
                     ? navigation.navigate('EditSale', { id: p.saleId })

@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { StatusBar } from 'expo-status-bar';
 import { useRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Image, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInputInstance, View } from 'react-native';
@@ -8,7 +9,7 @@ import { z } from 'zod';
 import { errorMessage } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { Banner, Button, Field, Input, PasswordInput } from '../components/ui';
-import { brand, colors, font, radius, spacing } from '../theme';
+import { colors, font, radius, spacing } from '../theme';
 
 const schema = z.object({
   username: z.string().trim().min(1, 'Enter your username'),
@@ -41,6 +42,7 @@ export function LoginScreen() {
   return (
     // Android is edge-to-edge (window no longer resizes), so padding is needed on both platforms.
     <KeyboardAvoidingView behavior="padding" style={styles.safe}>
+      <StatusBar style="light" />
       <ScrollView
         contentContainerStyle={[styles.container, { paddingBottom: insets.bottom + spacing.xl }]}
         keyboardShouldPersistTaps="handled"
@@ -105,7 +107,6 @@ export function LoginScreen() {
             </Field>
             <Button
               title="Log in"
-              icon="log-in-outline"
               onPress={submit}
               loading={isSubmitting}
               style={styles.loginButton}
@@ -113,7 +114,7 @@ export function LoginScreen() {
           </View>
 
           <View style={styles.footer}>
-            <Ionicons name="shield-checkmark-outline" size={16} color={colors.textSecondary} />
+            <Ionicons name="shield-checkmark-outline" size={16} color={colors.textMuted} />
             <Text style={styles.footerText}>You’ll stay logged in on this phone</Text>
           </View>
           <Text style={[styles.footerText, styles.help]}>Forgot your password? Ask your Khata admin to reset it.</Text>
@@ -124,51 +125,41 @@ export function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: brand.cream },
+  safe: { flex: 1, backgroundColor: colors.canvas },
   container: { flexGrow: 1 },
   hero: {
     alignItems: 'center',
-    backgroundColor: brand.main,
+    backgroundColor: colors.primary,
     paddingHorizontal: spacing.xl,
     paddingBottom: spacing.xxl + 48, // room for the card to overlap
-    borderBottomLeftRadius: 32,
-    borderBottomRightRadius: 32,
   },
   logoWrap: {
-    padding: 6,
-    borderRadius: 26,
-    backgroundColor: brand.cream,
-    marginBottom: spacing.md,
+    borderRadius: radius.lg + 4,
+    overflow: 'hidden',
+    marginBottom: spacing.lg,
   },
-  logo: { width: 76, height: 76, borderRadius: 20 },
+  // The icon file keeps wide margins for the phone's icon mask; zoom in so the book fills the tile.
+  logo: { width: 84, height: 84, transform: [{ scale: 1.2 }] },
   title: {
     fontSize: font.big + 4,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.5,
+    fontWeight: '700',
+    color: colors.primaryText,
   },
   tagline: {
     fontSize: font.label,
-    color: brand.cream,
+    color: colors.onPrimaryMuted,
     marginTop: spacing.xs,
     textAlign: 'center',
   },
   body: { flex: 1, paddingHorizontal: spacing.xl, marginTop: -48 },
   card: {
     backgroundColor: colors.background,
-    borderRadius: radius.lg + 4,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
     padding: spacing.xl,
-    elevation: 4,
-    shadowColor: '#134E4A',
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
   },
-  loginButton: {
-    backgroundColor: brand.main,
-    borderColor: brand.main,
-    marginTop: spacing.sm,
-  },
+  loginButton: { marginTop: spacing.sm },
   cardTitle: { fontSize: font.heading, fontWeight: '700', color: colors.text },
   cardSubtitle: {
     fontSize: font.label,
@@ -183,6 +174,6 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     marginTop: spacing.xl,
   },
-  footerText: { fontSize: font.small, color: colors.textSecondary },
+  footerText: { fontSize: font.small, color: colors.textMuted },
   help: { textAlign: 'center', marginTop: spacing.sm },
 });

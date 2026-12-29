@@ -66,7 +66,7 @@ export function DashboardScreen({ navigation }: TabScreenProps<'Dashboard'>) {
         <ErrorState message={errorMessage(error)} onRetry={refetch} />
       ) : (
         <>
-          <HeroStat label="Customers owe you" value={formatINR(data.currentOutstanding.amount)}>
+          <HeroStat branded label="Customers owe you" value={formatINR(data.currentOutstanding.amount)}>
             <View style={styles.heroFoot}>
               <Text style={styles.heroNote}>
                 from {data.currentOutstanding.customers} customer
@@ -79,7 +79,7 @@ export function DashboardScreen({ navigation }: TabScreenProps<'Dashboard'>) {
             <CustomerPicker
               value={null}
               onChange={(c) => c && navigation.navigate('CollectPayment', { customerId: c.id })}
-              renderTrigger={(open) => <Button title="Receive payment" variant="success" icon="cash-outline" onPress={open} />}
+              renderTrigger={(open) => <Button title="Receive payment" variant="inverse" icon="cash-outline" onPress={open} />}
             />
           </HeroStat>
 
@@ -96,7 +96,6 @@ export function DashboardScreen({ navigation }: TabScreenProps<'Dashboard'>) {
                 label: 'Sales',
                 value: formatINR(data.day.totalSales),
                 color: colors.sales,
-                footnote: 'billed',
               },
               {
                 label: 'Received',
@@ -106,7 +105,7 @@ export function DashboardScreen({ navigation }: TabScreenProps<'Dashboard'>) {
               },
             ]}
           />
-          <Text style={styles.stripNote}>Received includes old dues paid that day.</Text>
+          {data.day.totalReceived > data.day.totalSales && <Text style={styles.stripNote}>Received includes old dues paid that day.</Text>}
 
           <SectionTitle>Recent activity</SectionTitle>
           <RecentActivity
@@ -140,8 +139,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  heroNote: { fontSize: font.label, color: colors.textMuted },
-  link: { fontSize: font.label, fontWeight: '700', color: colors.primary },
+  heroNote: { fontSize: font.label, color: colors.onPrimaryMuted },
+  link: { fontSize: font.label, fontWeight: '700', color: colors.primaryText },
   stripNote: {
     fontSize: font.small,
     color: colors.textMuted,

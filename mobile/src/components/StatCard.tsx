@@ -54,21 +54,24 @@ export function HeroStat({
   label,
   value,
   color = colors.due,
+  branded,
   right,
   children,
 }: {
   label: string;
   value: string;
   color?: string;
+  /** White on the brand colour, for the home screen's balance. Children must suit a dark card. */
+  branded?: boolean;
   right?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   return (
-    <View style={styles.hero}>
+    <View style={[styles.hero, branded && styles.heroBranded]}>
       <View style={styles.heroTop}>
         <View style={{ flex: 1 }} accessible accessibilityLabel={`${label}: ${value}`}>
-          <Text style={styles.heroLabel}>{label}</Text>
-          <Text style={[styles.heroValue, { color }]} numberOfLines={1} adjustsFontSizeToFit>
+          <Text style={[styles.heroLabel, branded && { color: colors.onPrimaryMuted }]}>{label}</Text>
+          <Text style={[styles.heroValue, { color: branded ? colors.primaryText : color }]} numberOfLines={1} adjustsFontSizeToFit>
             {value}
           </Text>
         </View>
@@ -109,14 +112,15 @@ export function StatStrip({ items }: { items: StripItem[] }) {
 
 const styles = StyleSheet.create({
   hero: { backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.lg + 4, gap: spacing.md },
+  heroBranded: { backgroundColor: colors.primary, borderColor: colors.primary },
   heroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   heroLabel: { fontSize: font.label, fontWeight: '600', color: colors.textMuted },
-  heroValue: { fontSize: 32, fontWeight: '800', letterSpacing: -0.5, marginTop: 2 },
+  heroValue: { fontSize: 32, fontWeight: '700', letterSpacing: -0.5, marginTop: 2, fontVariant: ['tabular-nums'] },
   strip: { flexDirection: 'row', backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg },
   stripCell: { flex: 1, padding: spacing.md + 2, gap: 2 },
   stripDivider: { borderRightWidth: 1, borderRightColor: colors.border },
   stripLabel: { fontSize: font.small, fontWeight: '600', color: colors.textMuted },
-  stripValue: { fontSize: font.title, fontWeight: '800', color: colors.text },
+  stripValue: { fontSize: font.title, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.md },
   card: { width: '48.5%', borderRadius: radius.md, padding: spacing.md, minHeight: 96, justifyContent: 'space-between' },
   wide: { width: '100%' },
