@@ -9,6 +9,7 @@ import { Banner, Button, Chip, Field, Input, Segmented } from '../components/ui'
 import { colors, font, spacing } from '../theme';
 import { todayString } from '../utils/dates';
 import { paiseToINR, splitOnlinePaise, toPaise } from '../utils/money';
+import { useMoveDateToToday } from '../utils/useToday';
 
 function makeSchema(maxPaise: number, limitLabel: string) {
   return z
@@ -67,12 +68,13 @@ export function PaymentForm({
     control,
     handleSubmit,
     setValue,
-
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<PaymentFormValues>({
     resolver: zodResolver(makeSchema(canPayMore ? maxPaise : duePaise, canPayMore ? maxLabel! : dueLabel)),
     defaultValues: { amount: '', paymentMode: 'CASH', paymentDate: todayString(), transactionReference: '', cashAmount: '', ...initial },
   });
+  useMoveDateToToday(!initial, () => getValues('paymentDate'), (d) => setValue('paymentDate', d));
   const cashPartRef = useRef<TextInputInstance>(null);
   const mode = useWatch({ control, name: 'paymentMode' });
   const amount = useWatch({ control, name: 'amount' });

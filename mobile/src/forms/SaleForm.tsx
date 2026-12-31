@@ -9,6 +9,7 @@ import { Screen } from '../components/Screen';
 import { Button, Field, Input, Segmented } from '../components/ui';
 import { colors, font, spacing } from '../theme';
 import { paiseToINR, toGrams } from '../utils/money';
+import { useMoveDateToToday } from '../utils/useToday';
 import { calculateSale, SaleFormValues, saleFormSchema } from './saleSchema';
 
 /**
@@ -37,6 +38,7 @@ export function SaleForm({
     handleSubmit,
     reset,
     setValue,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<SaleFormValues>({
     resolver: zodResolver(saleFormSchema),
@@ -44,6 +46,7 @@ export function SaleForm({
     mode: 'onTouched',
   });
 
+  useMoveDateToToday(!isEdit, () => getValues('saleDate'), (d) => setValue('saleDate', d));
   const values = useWatch({ control }) as SaleFormValues;
   const calc = calculateSale(values);
 

@@ -9,10 +9,11 @@ import { Screen } from '../components/Screen';
 import { HeroStat, StatStrip } from '../components/StatCard';
 import { Card, ErrorState, Loading, Muted, Row, Segmented, SectionTitle } from '../components/ui';
 import { colors, font, spacing } from '../theme';
-import { addDaysString, addMonthsString, formatDateShort, formatDayMonth, formatMonth, todayString } from '../utils/dates';
+import { addDaysString, addMonthsString, formatDateShort, formatDayMonth, formatMonth } from '../utils/dates';
 import { formatINR, formatKg, paiseToINR } from '../utils/money';
 import { ProfitRow, profitRows } from '../utils/profit';
 import { usePullToRefresh } from '../utils/usePullToRefresh';
+import { useDateFromToday, useToday } from '../utils/useToday';
 
 const KINDS: { value: ReportKind; label: string }[] = [
   { value: 'day', label: 'Daily' },
@@ -22,9 +23,9 @@ const KINDS: { value: ReportKind; label: string }[] = [
 ];
 
 export function ReportsScreen() {
-  const today = todayString();
+  const today = useToday();
   const [kind, setKind] = useState<ReportKind>('day');
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useDateFromToday();
   const [from, setFrom] = useState(addDaysString(today, -6));
   const [to, setTo] = useState(today);
 

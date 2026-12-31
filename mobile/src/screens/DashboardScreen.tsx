@@ -13,13 +13,15 @@ import { HeroStat, StatStrip } from '../components/StatCard';
 import { Button, ErrorState, IconButton, Loading, SectionTitle } from '../components/ui';
 import type { TabScreenProps } from '../navigation/types';
 import { colors, font, gutter, radius, spacing } from '../theme';
-import { formatDate, todayString } from '../utils/dates';
+import { formatDate } from '../utils/dates';
 import { formatINR, formatKg, receivedSplit } from '../utils/money';
 import { usePullToRefresh } from '../utils/usePullToRefresh';
+import { useDateFromToday, useToday } from '../utils/useToday';
 
 export function DashboardScreen({ navigation }: TabScreenProps<'Dashboard'>) {
   const { logout } = useAuth();
-  const [date, setDate] = useState(todayString());
+  const today = useToday();
+  const [date, setDate] = useDateFromToday();
   const [menuOpen, setMenuOpen] = useState(false);
   const { top } = useSafeAreaInsets();
   const { data, isLoading, error, refetch } = useDashboard(date);
@@ -45,7 +47,7 @@ export function DashboardScreen({ navigation }: TabScreenProps<'Dashboard'>) {
       { text: 'Log out', style: 'destructive', onPress: () => void logout() },
     ]);
 
-  const isToday = date === todayString();
+  const isToday = date === today;
 
   return (
     <Screen {...pull}>

@@ -11,6 +11,7 @@ import { Banner, Button, Card, Field, Input, Loading, Row } from '../components/
 import type { RootScreenProps } from '../navigation/types';
 import { colors, font, spacing } from '../theme';
 import { todayString } from '../utils/dates';
+import { useMoveDateToToday } from '../utils/useToday';
 import { paiseToINR, toGrams, toInputString, toPaise } from '../utils/money';
 import { useToast } from '../components/Toast';
 
@@ -75,6 +76,7 @@ export function PurchaseFormScreen({ route, navigation }: RootScreenProps<'Purch
     resolver: zodResolver(schema),
     defaultValues: { purchaseDate: todayString(), weight: '', rate: '', cashPaid: '', onlinePaid: '', notes: '' },
   });
+  useMoveDateToToday(!id, () => getValues('purchaseDate'), (d) => setValue('purchaseDate', d));
   const values = useWatch({ control });
   const calc = calculate({
     weight: values.weight ?? '',
