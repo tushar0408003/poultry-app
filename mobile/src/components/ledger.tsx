@@ -32,6 +32,16 @@ export function SaleBadge({ sale }: { sale: Sale }) {
   );
 }
 
+/** Starts a day in a list: its date, with that day's totals below. */
+export function DayHeader({ date, children }: { date: string; children?: React.ReactNode }) {
+  return (
+    <View style={styles.day}>
+      <Text style={styles.dayDate}>{formatDateShort(date)}</Text>
+      {children}
+    </View>
+  );
+}
+
 /** One sale in a list: customer (or date), weight, total and status. */
 export function SaleRow({
   sale,
@@ -70,7 +80,7 @@ export function PaymentRow({
   onPress,
   last,
 }: {
-  payment: Payment & { covers?: string | null; modeLabel?: string };
+  payment: Payment & { covers?: string | null; modeLabel?: string; split?: string | null };
   showCustomer?: boolean;
   /** Opens the payment to edit it. */
   onPress?: () => void;
@@ -98,6 +108,7 @@ export function PaymentRow({
           {showCustomer ? ` · ${mode}` : ''}
           {payment.transactionReference ? ` · Ref ${payment.transactionReference}` : ''}
         </Text>
+        {payment.split ? <Text style={styles.sub}>{payment.split}</Text> : null}
         {payment.covers ? <Text style={styles.sub}>Paid {payment.covers}</Text> : null}
       </View>
       <Text style={[styles.amount, styles.green]}>+{formatINR(payment.amount)}</Text>
@@ -107,6 +118,8 @@ export function PaymentRow({
 }
 
 const styles = StyleSheet.create({
+  day: { paddingHorizontal: gutter, paddingVertical: spacing.md, gap: 4, backgroundColor: colors.surface },
+  dayDate: { fontSize: font.body, fontWeight: '700', color: colors.text },
   badge: { paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill },
   badgeText: { fontSize: font.small, fontWeight: '600' },
   lastRow: { borderBottomWidth: 0 },

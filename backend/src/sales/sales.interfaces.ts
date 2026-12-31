@@ -50,8 +50,17 @@ export interface CustomerSalesStats extends SalesTotals {
   lastSaleDate: Date | null;
 }
 
+/** Sales of one day, over every sale that matches the list's filters. */
+export interface SaleDayTotal {
+  date: string;
+  count: number;
+  weight: number;
+  totalAmount: number;
+}
+
 export interface SeriesBucket {
   _id: string;
+  count: number;
   weight: number;
   totalAmountPaise: number;
 }

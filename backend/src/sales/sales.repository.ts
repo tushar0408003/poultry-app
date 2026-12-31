@@ -116,13 +116,14 @@ export class SalesRepository {
   }
 
   /** Per-day ("%Y-%m-%d") or per-month ("%Y-%m") sales buckets. */
-  series(range: DateRange, format: '%Y-%m-%d' | '%Y-%m'): Promise<SeriesBucket[]> {
+  series(range: DateRange, format: '%Y-%m-%d' | '%Y-%m', filter: QueryFilter<Sale> = {}): Promise<SeriesBucket[]> {
     return this.model
       .aggregate<SeriesBucket>([
-        { $match: { saleDate: { $gte: range.from, $lt: range.toExclusive } } },
+        { $match: { $and: [filter, { saleDate: { $gte: range.from, $lt: range.toExclusive } }] } },
         {
           $group: {
             _id: { $dateToString: { date: '$saleDate', format, timezone: 'UTC' } },
+            count: { $sum: 1 },
             weight: { $sum: '$weight' },
             totalAmountPaise: { $sum: paise('$totalAmount') },
           },

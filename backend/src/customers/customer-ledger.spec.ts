@@ -39,6 +39,7 @@ describe('CustomersService.ledger', () => {
       ['PAYMENT', 0, 3000, 9500],
     ]);
     expect(ledger).toMatchObject({ openingBalance: 500, totalSales: 14500.5, totalReceived: 5500.5, closingBalance: 9500 });
+    expect(ledger.entries.map((e) => [e.cash, e.online])).toEqual([[0, 0], [2000, 500.5], [0, 0], [0, 3000]]);
     expect(ledger.entries[1].description).toBe('Sale (received cash + online)');
     expect(ledger.entries[3].description).toBe('Payment, Online (UPI123)');
   });
@@ -68,6 +69,7 @@ describe('CustomersService.ledger', () => {
       ['SALE', 25000, 25110, 90],
       ['PAYMENT', 0, 90, 0],
     ]);
+    expect(ledger.entries.map((e) => [e.cash, e.online])).toEqual([[0, 0], [25110, 0], [0, 90]]);
     expect(ledger.entries[1].description).toBe('Sale (received cash)');
     expect(ledger.entries[2].description).toBe('Payment, Online for old dues + 1 sale');
   });

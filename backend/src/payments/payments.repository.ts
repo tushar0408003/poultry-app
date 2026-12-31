@@ -138,10 +138,10 @@ export class PaymentsRepository {
     return row ?? { count: 0, cashPaise: 0, onlinePaise: 0 };
   }
 
-  series(range: DateRange, format: '%Y-%m-%d' | '%Y-%m'): Promise<CollectionBucket[]> {
+  series(range: DateRange, format: '%Y-%m-%d' | '%Y-%m', filter: QueryFilter<Payment> = {}): Promise<CollectionBucket[]> {
     return this.model
       .aggregate<CollectionBucket>([
-        { $match: { paymentDate: { $gte: range.from, $lt: range.toExclusive } } },
+        { $match: { $and: [filter, { paymentDate: { $gte: range.from, $lt: range.toExclusive } }] } },
         {
           $group: {
             _id: { $dateToString: { date: '$paymentDate', format, timezone: 'UTC' } },

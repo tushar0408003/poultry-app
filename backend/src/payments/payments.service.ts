@@ -16,7 +16,7 @@ import { toPaymentResponse } from './payment.mapper';
 import { Payment, PaymentMode, PaymentSource } from './payment.schema';
 import { PaymentsRepository } from './payments.repository';
 import type { SaleResponse } from '../sales/sales.interfaces';
-import type { PaymentResponse } from './payments.interfaces';
+import type { PaymentDayTotal, PaymentResponse } from './payments.interfaces';
 
 /** One mode's share of what the user entered. Each has its own receipt, so it can be edited or deleted alone. */
 type PaymentPart = Pick<CreatePaymentDto, 'paymentMode' | 'transactionReference'> & { amountPaise: number; receiptId: Types.ObjectId };
@@ -315,7 +315,8 @@ export class PaymentsService {
     return { deleted: true, sale: toSaleResponse(sale) };
   }
 
-  async list(query: ListPaymentsQueryDto): Promise<Paginated<PaymentResponse>> {
+  /** A page of payments, with the full cash and online totals of each day on it (a day can run over several pages). */
+  async list(query: ListPaymentsQueryDto): Promise<Paginated<PaymentResponse> & { dayTotals: PaymentDayTotal[] }> {
     const filter: QueryFilter<Payment> = {};
     if (query.customerId) filter.customerId = new Types.ObjectId(query.customerId);
     if (query.paymentMode) filter.paymentMode = query.paymentMode;
@@ -336,7 +337,14 @@ export class PaymentsService {
       filter.paymentDate = range;
     }
     const [items, total] = await this.payments.list(filter, query.page, query.limit);
-    return paginated(items.map(toPaymentResponse), total, query.page, query.limit);
+    // Newest first, so the page's days run from its last item to its first.
+    const days = items.length
+      ? await this.payments.series({ from: items[items.length - 1].paymentDate, toExclusive: addDays(items[0].paymentDate, 1) }, '%Y-%m-%d', filter)
+      : [];
+    return {
+      ...paginated(items.map(toPaymentResponse), total, query.page, query.limit),
+      dayTotals: days.map((d) => ({ date: d._id, cash: paiseToRupees(d.cashPaise), online: paiseToRupees(d.onlinePaise) })),
+    };
   }
 
   async listBySale(saleId: Types.ObjectId): Promise<PaymentResponse[]> {

@@ -15,7 +15,9 @@ import type {
   SaleInput,
   Purchase,
   PurchaseInput,
+  PaymentsPage,
   PaymentsQuery,
+  SalesPage,
   SalesQuery,
   Supplier,
   SupplierInput,
@@ -73,7 +75,7 @@ export const purchasesApi = {
 };
 
 export const salesApi = {
-  list: (query: SalesQuery) => api.get<Paginated<Sale>>('/sales', { params: clean(query) }).then((r) => r.data),
+  list: (query: SalesQuery) => api.get<SalesPage>('/sales', { params: clean(query) }).then((r) => r.data),
   get: (id: string) => api.get<SaleDetail>(`/sales/${id}`).then((r) => r.data),
   create: (input: SaleInput, key: string) => api.post<SaleDetail>('/sales', input, once(key)).then((r) => r.data),
   update: (id: string, input: Partial<SaleInput>) => api.patch<SaleDetail>(`/sales/${id}`, input).then((r) => r.data),
@@ -88,7 +90,7 @@ export const paymentsApi = {
       .post<{ payments: Payment[]; totalAllocated: number }>('/payments/allocate', { customerId, ...input }, once(key))
       .then((r) => r.data),
   list: (query: PaymentsQuery, page: number) =>
-    api.get<Paginated<Payment>>('/payments', { params: clean({ ...query, page, limit: 20 }) }).then((r) => r.data),
+    api.get<PaymentsPage>('/payments', { params: clean({ ...query, page, limit: 20 }) }).then((r) => r.data),
   bySale: (saleId: string) => api.get<Payment[]>(`/payments/${saleId}`).then((r) => r.data),
   byCustomer: (customerId: string, page = 1) =>
     api.get<Paginated<Payment>>(`/payments/customer/${customerId}`, { params: { page, limit: 20 } }).then((r) => r.data),

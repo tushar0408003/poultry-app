@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { ClientSession, QueryFilter, Types } from 'mongoose';
 import { BusinessClock } from '../common/business-clock.service';
 import { addDays, formatDateOnly, parseDateOnly } from '../common/dates';
-import { formatInr, PAISE_PER_RUPEE, searchAmount } from '../common/money';
+import { formatInr, PAISE_PER_RUPEE, paiseToRupees, searchAmount } from '../common/money';
 import { paginated, Paginated } from '../common/pagination.dto';
 import { CustomersRepository } from '../customers/customers.repository';
 import { TransactionService } from '../database/transaction.service';
@@ -15,7 +15,7 @@ import { computeTotals, SaleLedger } from './sale-ledger.service';
 import { toSaleResponse } from './sale.mapper';
 import { Sale } from './sale.schema';
 import { SalesRepository } from './sales.repository';
-import type { SaleDetailResponse, SaleResponse } from './sales.interfaces';
+import type { SaleDayTotal, SaleDetailResponse, SaleResponse } from './sales.interfaces';
 
 @Injectable()
 export class SalesService {
@@ -82,7 +82,8 @@ export class SalesService {
     };
   }
 
-  async list(query: ListSalesQueryDto): Promise<Paginated<SaleResponse>> {
+  /** A page of sales, with the full totals of each day on it (a day can run over several pages). */
+  async list(query: ListSalesQueryDto): Promise<Paginated<SaleResponse> & { dayTotals: SaleDayTotal[] }> {
     const filter: QueryFilter<Sale> = {};
 
     if (query.customerId) filter.customerId = new Types.ObjectId(query.customerId);
@@ -108,7 +109,14 @@ export class SalesService {
     if (query.status === 'PARTIAL') Object.assign(filter, { totalPaid: { $gt: 0 }, remaining: { $gt: 0 } });
 
     const [items, total] = await this.sales.list(filter, query.page, query.limit);
-    return paginated(items.map(toSaleResponse), total, query.page, query.limit);
+    // Newest first, so the page's days run from its last item to its first.
+    const days = items.length
+      ? await this.sales.series({ from: items[items.length - 1].saleDate, toExclusive: addDays(items[0].saleDate, 1) }, '%Y-%m-%d', filter)
+      : [];
+    return {
+      ...paginated(items.map(toSaleResponse), total, query.page, query.limit),
+      dayTotals: days.map((d) => ({ date: d._id, count: d.count, weight: d.weight, totalAmount: paiseToRupees(d.totalAmountPaise) })),
+    };
   }
 
   /**

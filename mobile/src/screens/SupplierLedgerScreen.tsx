@@ -125,7 +125,14 @@ function LedgerRow({ entry: e, first, last, paidLabel }: { entry: Entry; first: 
   // A sale / purchase can carry money paid at the time too, so only a dated line with nothing added is a plain payment (old dues have no date).
   const paid = e.debit === 0 && !!e.date;
   const opening = !e.date;
-  const tone = paid ? { fg: colors.received, bg: colors.receivedBg } : opening ? { fg: colors.textMuted, bg: colors.surface } : { fg: colors.sales, bg: colors.salesBg };
+  const online = paid && !!e.online;
+  const tone = online ? { fg: colors.online, bg: colors.onlineBg } : paid ? { fg: colors.received, bg: colors.receivedBg } : opening ? { fg: colors.textMuted, bg: colors.surface } : { fg: colors.sales, bg: colors.salesBg };
+  // Money paid with a sale / purchase, one line per way it came.
+  const paidLines = [
+    { label: `Cash ${paidLabel.toLowerCase()}`, amount: e.cash ?? 0, color: colors.received },
+    { label: `Online ${paidLabel.toLowerCase()}`, amount: e.online ?? 0, color: colors.online },
+    { label: paidLabel, amount: e.cash === undefined ? e.credit : 0, color: colors.received }, // server older than the app
+  ].filter((p) => !paid && p.amount > 0);
   const detail = [
     e.date ? formatDate(e.date) : null,
     e.weight != null ? `${formatKg(e.weight)}${e.rate != null ? ` × ${formatINR(e.rate)}/kg` : ''}` : null,
@@ -136,7 +143,7 @@ function LedgerRow({ entry: e, first, last, paidLabel }: { entry: Entry; first: 
     // Rows draw the card's border themselves, so the list can stay virtualized.
     <View style={[styles.row, first && styles.rowFirst, last && styles.rowLast]}>
       <View style={[styles.icon, { backgroundColor: tone.bg }]}>
-        <Ionicons name={paid ? 'cash-outline' : opening ? 'time-outline' : 'receipt-outline'} size={20} color={tone.fg} />
+        <Ionicons name={online ? 'phone-portrait-outline' : paid ? 'cash-outline' : opening ? 'time-outline' : 'receipt-outline'} size={20} color={tone.fg} />
       </View>
       <View style={{ flex: 1 }}>
         <View style={styles.line}>
@@ -144,12 +151,12 @@ function LedgerRow({ entry: e, first, last, paidLabel }: { entry: Entry; first: 
           <Text style={[styles.amount, { color: tone.fg }]}>{paid ? `− ${formatINR(e.credit)}` : `+ ${formatINR(e.debit)}`}</Text>
         </View>
         {detail ? <Text style={styles.sub}>{detail}</Text> : null}
-        {!paid && e.credit > 0 && (
-          <View style={styles.line}>
-            <Text style={[styles.sub, { flex: 1 }]}>{paidLabel}</Text>
-            <Text style={[styles.amount, { color: colors.received }]}>− {formatINR(e.credit)}</Text>
+        {paidLines.map((p) => (
+          <View key={p.label} style={styles.line}>
+            <Text style={[styles.sub, { flex: 1 }]}>{p.label}</Text>
+            <Text style={[styles.amount, { color: p.color }]}>− {formatINR(p.amount)}</Text>
           </View>
-        )}
+        ))}
         <View style={styles.line}>
           <Text style={[styles.sub, { flex: 1 }]}>Balance</Text>
           <Text style={[styles.amount, { color: balanceColor(e.balance) }]}>{formatINR(e.balance)}</Text>

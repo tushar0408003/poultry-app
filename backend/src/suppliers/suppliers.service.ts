@@ -176,7 +176,7 @@ export class SuppliersService {
       this.payments.findBySupplier(supplierId),
     ]);
 
-    type Line = Omit<SupplierLedgerEntry, 'balance' | 'debit' | 'credit'> & { at: Date; order: number; debitPaise: number; creditPaise: number };
+    type Line = Omit<SupplierLedgerEntry, 'balance' | 'debit' | 'credit' | 'cash' | 'online'> & { at: Date; order: number; debitPaise: number; creditPaise: number; onlinePaise: number };
     const lines: Line[] = [
       ...purchases.map((p) => {
         const paid = p.cashPaidPaise + p.onlinePaidPaise;
@@ -192,6 +192,7 @@ export class SuppliersService {
           order: 0,
           debitPaise: p.totalPaise,
           creditPaise: paid,
+          onlinePaise: p.onlinePaidPaise,
         };
       }),
       ...payments.map((p) => ({
@@ -205,6 +206,7 @@ export class SuppliersService {
         order: 1,
         debitPaise: 0,
         creditPaise: p.amountPaise,
+        onlinePaise: p.paymentMode === PaymentMode.ONLINE ? p.amountPaise : 0,
       })),
     ];
     lines.sort((a, b) => a.at.getTime() - b.at.getTime() || a.order - b.order);
@@ -223,14 +225,16 @@ export class SuppliersService {
         rate: null,
         debit: paiseToRupees(openingPaise),
         credit: 0,
+        cash: 0,
+        online: 0,
         balance: paiseToRupees(openingPaise),
       },
     ];
-    for (const { at: _at, order: _order, debitPaise, creditPaise, ...line } of lines) {
+    for (const { at: _at, order: _order, debitPaise, creditPaise, onlinePaise, ...line } of lines) {
       balancePaise += debitPaise - creditPaise;
       purchasesPaise += debitPaise;
       paidPaise += creditPaise;
-      entries.push({ ...line, debit: paiseToRupees(debitPaise), credit: paiseToRupees(creditPaise), balance: paiseToRupees(balancePaise) });
+      entries.push({ ...line, debit: paiseToRupees(debitPaise), credit: paiseToRupees(creditPaise), cash: paiseToRupees(creditPaise - onlinePaise), online: paiseToRupees(onlinePaise), balance: paiseToRupees(balancePaise) });
     }
 
     return {

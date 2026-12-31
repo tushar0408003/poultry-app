@@ -340,6 +340,13 @@ describe('Supplier ledger (e2e)', () => {
     it('spreads a lump sum over the debts with each part in its own mode', async () => {
       c = (await post('/customers', { ownerName: 'Split Shop', outstanding: 1000 }).expect(201)).body.id;
       saleId = (await post('/sales', { customerId: c, saleDate: '2026-10-10', weight: 10, totalAmount: 2000 }).expect(201)).body.id;
+      // Sales day totals cover the whole day even when the page holds one of its sales, and follow the filters.
+      const extra = (await post('/sales', { customerId: c, saleDate: '2026-10-10', weight: 2.5, totalAmount: 500.5, cashReceived: 500.5 }).expect(201)).body.id;
+      const salesDays = async (q: string) => (await get(`/sales?customerId=${c}&${q}`).expect(200)).body.dayTotals;
+      expect(await salesDays('limit=1')).toEqual([{ date: '2026-10-10', count: 2, weight: 12.5, totalAmount: 2500.5 }]);
+      expect(await salesDays('limit=1&status=UNPAID')).toEqual([{ date: '2026-10-10', count: 1, weight: 10, totalAmount: 2000 }]);
+      expect(await salesDays('date=2026-10-11')).toEqual([]);
+      await del(`/sales/${extra}`).expect(200);
       const res = await post('/payments/allocate', { customerId: c, amount: 600, onlineAmount: 700.5, paymentMode: 'CASH', transactionReference: 'UPI1', paymentDate: day }).expect(201);
       expect(res.body.totalAllocated).toBe(1300.5);
       expect(res.body.payments.map((p: any) => [p.paymentMode, p.amount, p.saleId, p.transactionReference])).toEqual([
@@ -348,6 +355,11 @@ describe('Supplier ledger (e2e)', () => {
         ['ONLINE', 300.5, saleId, 'UPI1'],
       ]);
       expect(await balance()).toBe(1699.5);
+      // Day totals cover the whole day even when the page holds only one of its payments, and follow the filters.
+      const dayTotals = async (q: string) => (await get(`/payments?customerId=${c}&${q}`).expect(200)).body.dayTotals;
+      expect(await dayTotals('limit=1')).toEqual([{ date: day, cash: 600, online: 700.5 }]);
+      expect(await dayTotals('limit=1&paymentMode=CASH')).toEqual([{ date: day, cash: 600, online: 0 }]);
+      expect(await dayTotals('date=2026-10-11')).toEqual([]);
       // The parts are separate receipts: deleting the cash one keeps the online one.
       await del(`/payments/${res.body.payments[0].id}`).expect(200);
       expect(await balance()).toBe(2299.5);

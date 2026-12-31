@@ -88,6 +88,9 @@ export interface SupplierLedgerEntry {
   debit: number;
   /** Paid to the supplier. */
   credit: number;
+  /** How the credit was paid; missing from a server older than the app. */
+  cash?: number;
+  online?: number;
   /** Running balance after this line. */
   balance: number;
 }
@@ -102,6 +105,9 @@ export interface CustomerLedgerEntry {
   debit: number;
   /** Received from the customer. */
   credit: number;
+  /** How the credit was paid; missing from a server older than the app. */
+  cash?: number;
+  online?: number;
   /** Running balance after this line. */
   balance: number;
 }
@@ -223,6 +229,11 @@ export interface SaleInput {
   notes?: string;
 }
 
+/** Sales page; dayTotals has the full totals of each day on it (missing from an older server). */
+export interface SalesPage extends Paginated<Sale> {
+  dayTotals?: { date: string; count: number; weight: number; totalAmount: number }[];
+}
+
 export interface SalesQuery {
   page?: number;
   limit?: number;
@@ -232,6 +243,11 @@ export interface SalesQuery {
   from?: string;
   to?: string;
   status?: PaymentStatus;
+}
+
+/** Payments page; dayTotals has the full cash and online of each day on it (missing from an older server). */
+export interface PaymentsPage extends Paginated<Payment> {
+  dayTotals?: { date: string; cash: number; online: number }[];
 }
 
 export interface PaymentsQuery {

@@ -55,6 +55,9 @@ export interface SupplierLedgerEntry {
   rate: number | null;
   debit: number;
   credit: number;
+  /** How the credit was paid: cash + online = credit. */
+  cash: number;
+  online: number;
   /** Running balance after this line. */
   balance: number;
 }

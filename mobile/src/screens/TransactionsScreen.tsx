@@ -6,10 +6,11 @@ import { useSalesInfinite } from '../api/hooks';
 import type { CustomerSummary, PaymentStatus } from '../api/types';
 import { CustomerPicker } from '../components/CustomerPicker';
 import { DateField } from '../components/DateField';
-import { SaleRow } from '../components/ledger';
+import { DayHeader, SaleRow } from '../components/ledger';
 import { Chip, EmptyState, ErrorState, Input, Loading } from '../components/ui';
 import type { RootScreenProps } from '../navigation/types';
 import { colors, font, gutter, spacing } from '../theme';
+import { formatINR, formatKg } from '../utils/money';
 import { useDebounced } from '../utils/useDebounced';
 import { usePullToRefresh } from '../utils/usePullToRefresh';
 
@@ -36,6 +37,7 @@ export function TransactionsScreen({ navigation }: RootScreenProps<'Transactions
   const pull = usePullToRefresh(refetch);
   const listBottom = useListBottomPadding();
   const sales = data?.pages.flatMap((p) => p.items) ?? [];
+  const dayTotals = new Map(data?.pages.flatMap((p) => p.dayTotals ?? []).map((d) => [d.date, d]));
   const total = data?.pages[0]?.total ?? 0;
   const hasFilters = !!(debouncedSearch || date || customer || status);
 
@@ -77,7 +79,23 @@ export function TransactionsScreen({ navigation }: RootScreenProps<'Transactions
       keyExtractor={(s) => s.id}
       ListHeaderComponent={header}
       contentContainerStyle={{ paddingBottom: listBottom }}
-      renderItem={({ item }) => <SaleRow sale={item} onPress={() => navigation.navigate('SaleDetail', { id: item.id })} />}
+      renderItem={({ item, index }) => {
+        const day = dayTotals.get(item.saleDate);
+        return (
+          <>
+            {item.saleDate !== sales[index - 1]?.saleDate && (
+              <DayHeader date={item.saleDate}>
+                {day && (
+                  <Text style={styles.dayTotals}>
+                    {day.count} sale{day.count === 1 ? '' : 's'} · {formatKg(day.weight)} · <Text style={styles.dayAmount}>{formatINR(day.totalAmount)}</Text>
+                  </Text>
+                )}
+              </DayHeader>
+            )}
+            <SaleRow sale={item} onPress={() => navigation.navigate('SaleDetail', { id: item.id })} />
+          </>
+        );
+      }}
       onEndReached={() => hasNextPage && !isFetchingNextPage && fetchNextPage()}
       onEndReachedThreshold={0.4}
       {...pull}
@@ -101,5 +119,7 @@ export function TransactionsScreen({ navigation }: RootScreenProps<'Transactions
 
 const styles = StyleSheet.create({
   filters: { padding: spacing.lg, paddingHorizontal: gutter, gap: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },
+  dayTotals: { fontSize: font.body, color: colors.textMuted },
+  dayAmount: { fontWeight: '700', color: colors.sales, fontVariant: ['tabular-nums'] },
   count: { color: colors.textMuted, fontSize: font.small },
 });

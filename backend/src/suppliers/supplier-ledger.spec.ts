@@ -59,6 +59,7 @@ describe('SuppliersService.ledger', () => {
       ['PAYMENT', 0, 3000, 10000],
     ]);
     expect(ledger).toMatchObject({ openingBalance: 500, totalPurchases: 14500, totalPaid: 5000, closingBalance: 10000 });
+    expect(ledger.entries.map((e) => [e.cash, e.online])).toEqual([[0, 0], [2000, 0], [0, 0], [0, 3000]]);
     expect(ledger.entries[3].description).toBe('Payment, Online (UPI123)');
   });
 });

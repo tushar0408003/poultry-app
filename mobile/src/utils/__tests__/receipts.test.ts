@@ -35,7 +35,7 @@ describe('mergeReceipts', () => {
       pay({ id: '3', receiptId: 'b', amount: 110, paymentMode: 'ONLINE' }), // part of the online amount that paid old dues
     ]);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ amount: 10240, modeLabel: 'Cash + online' });
+    expect(rows[0]).toMatchObject({ amount: 10240, modeLabel: 'Cash + online', split: '₹80 cash + ₹10,160 online' });
   });
 
   it('joins old records saved together, keeps old records saved at other times apart', () => {

@@ -12,11 +12,12 @@ import { useAllPayments } from "../api/hooks";
 import type { CustomerSummary, PaymentMode } from "../api/types";
 import { CustomerPicker } from "../components/CustomerPicker";
 import { DateField } from "../components/DateField";
-import { PaymentRow } from "../components/ledger";
+import { DayHeader, PaymentRow } from "../components/ledger";
 import { useListBottomPadding } from "../components/Screen";
 import { Chip, EmptyState, ErrorState, Input, Loading } from "../components/ui";
 import type { RootScreenProps } from "../navigation/types";
 import { colors, font, gutter, spacing } from "../theme";
+import { formatINR } from "../utils/money";
 import { mergeReceipts } from "../utils/receipts";
 import { useDebounced } from "../utils/useDebounced";
 import { usePullToRefresh } from "../utils/usePullToRefresh";
@@ -59,6 +60,9 @@ export function PaymentsScreen({ navigation }: RootScreenProps<"Payments">) {
   const listBottom = useListBottomPadding();
   // shortcut: a payment split across a page boundary shows as two rows until the next page loads.
   const payments = mergeReceipts(data?.pages.flatMap((p) => p.items) ?? []);
+  const dayTotals = new Map(
+    data?.pages.flatMap((p) => p.dayTotals ?? []).map((d) => [d.date, d]),
+  );
   const hasFilters = !!(debouncedSearch || from || to || customer || mode);
 
   const header = (
@@ -128,20 +132,43 @@ export function PaymentsScreen({ navigation }: RootScreenProps<"Payments">) {
       keyExtractor={(p) => p.id}
       ListHeaderComponent={header}
       contentContainerStyle={{ paddingBottom: listBottom }}
-      renderItem={({ item: p }) => (
-        <View style={{ paddingHorizontal: gutter, backgroundColor: colors.background }}>
-          <PaymentRow
-            payment={p}
-            showCustomer
-            // Same as Home: a payment made with a sale opens that sale, others open to edit.
-            onPress={() =>
-              p.source === "SALE_ENTRY" && p.saleId
-                ? navigation.navigate("SaleDetail", { id: p.saleId })
-                : navigation.navigate("EditPayment", { id: p.id })
-            }
-          />
-        </View>
-      )}
+      renderItem={({ item: p, index }) => {
+        const day = dayTotals.get(p.paymentDate);
+        return (
+          <>
+            {p.paymentDate !== payments[index - 1]?.paymentDate && (
+              <DayHeader date={p.paymentDate}>
+                {day && (
+                  <View style={styles.dayTotals}>
+                    {mode !== "ONLINE" && (
+                      <Text style={styles.dayLabel}>
+                        Cash <Text style={[styles.dayAmount, { color: colors.received }]}>{formatINR(day.cash)}</Text>
+                      </Text>
+                    )}
+                    {mode !== "CASH" && (
+                      <Text style={styles.dayLabel}>
+                        Online <Text style={[styles.dayAmount, { color: colors.online }]}>{formatINR(day.online)}</Text>
+                      </Text>
+                    )}
+                  </View>
+                )}
+              </DayHeader>
+            )}
+            <View style={{ paddingHorizontal: gutter, backgroundColor: colors.background }}>
+              <PaymentRow
+                payment={p}
+                showCustomer
+                // Same as Home: a payment made with a sale opens that sale, others open to edit.
+                onPress={() =>
+                  p.source === "SALE_ENTRY" && p.saleId
+                    ? navigation.navigate("SaleDetail", { id: p.saleId })
+                    : navigation.navigate("EditPayment", { id: p.id })
+                }
+              />
+            </View>
+          </>
+        );
+      }}
       onEndReached={() => hasNextPage && !isFetchingNextPage && fetchNextPage()}
       onEndReachedThreshold={0.4}
       {...pull}
@@ -172,6 +199,9 @@ export function PaymentsScreen({ navigation }: RootScreenProps<"Payments">) {
 }
 
 const styles = StyleSheet.create({
+  dayTotals: { flexDirection: "row", flexWrap: "wrap", columnGap: spacing.lg + 4, rowGap: 2 },
+  dayLabel: { fontSize: font.body, color: colors.textMuted },
+  dayAmount: { fontWeight: "700", fontVariant: ["tabular-nums"] },
   filters: {
     padding: spacing.lg,
     paddingHorizontal: gutter,

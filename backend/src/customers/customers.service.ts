@@ -117,12 +117,13 @@ export class CustomersService {
       receipts.set(key, r);
     }
 
-    const paidWithSale = new Map<string, { paise: number; modes: Set<PaymentMode> }>();
+    const paidWithSale = new Map<string, { paise: number; onlinePaise: number; modes: Set<PaymentMode> }>();
     const later: { id: string; first: Receipt; paise: number; covers: string }[] = [];
     for (const [key, r] of receipts) {
       if (r.withSale) {
-        const e = paidWithSale.get(r.withSale) ?? { paise: 0, modes: new Set<PaymentMode>() };
+        const e = paidWithSale.get(r.withSale) ?? { paise: 0, onlinePaise: 0, modes: new Set<PaymentMode>() };
         e.paise += r.paise;
+        if (r.first.paymentMode === PaymentMode.ONLINE) e.onlinePaise += r.paise;
         e.modes.add(r.first.paymentMode);
         paidWithSale.set(r.withSale, e);
         continue;
@@ -134,7 +135,7 @@ export class CustomersService {
       later.push({ id: key, first: r.first, paise: r.paise, covers });
     }
 
-    type Line = Omit<CustomerLedgerEntry, 'balance' | 'debit' | 'credit'> & { at: Date; order: number; debitPaise: number; creditPaise: number };
+    type Line = Omit<CustomerLedgerEntry, 'balance' | 'debit' | 'credit' | 'cash' | 'online'> & { at: Date; order: number; debitPaise: number; creditPaise: number; onlinePaise: number };
     const lines: Line[] = [
       ...sales.map((s) => {
         const paid = paidWithSale.get(s._id.toString());
@@ -149,6 +150,7 @@ export class CustomersService {
           order: 0,
           debitPaise: rupeesToPaise(s.totalAmount),
           creditPaise: paid?.paise ?? 0,
+          onlinePaise: paid?.onlinePaise ?? 0,
         };
       }),
       ...later.map(({ id, first: p, paise, covers }) => ({
@@ -163,6 +165,7 @@ export class CustomersService {
         order: 1,
         debitPaise: 0,
         creditPaise: paise,
+        onlinePaise: p.paymentMode === PaymentMode.ONLINE ? paise : 0,
       })),
     ];
     lines.sort((a, b) => a.at.getTime() - b.at.getTime() || a.order - b.order);
@@ -180,14 +183,16 @@ export class CustomersService {
         weight: null,
         debit: paiseToRupees(openingPaise),
         credit: 0,
+        cash: 0,
+        online: 0,
         balance: paiseToRupees(openingPaise),
       },
     ];
-    for (const { at: _at, order: _order, debitPaise, creditPaise, ...line } of lines) {
+    for (const { at: _at, order: _order, debitPaise, creditPaise, onlinePaise, ...line } of lines) {
       balancePaise += debitPaise - creditPaise;
       salesPaise += debitPaise;
       receivedPaise += creditPaise;
-      entries.push({ ...line, debit: paiseToRupees(debitPaise), credit: paiseToRupees(creditPaise), balance: paiseToRupees(balancePaise) });
+      entries.push({ ...line, debit: paiseToRupees(debitPaise), credit: paiseToRupees(creditPaise), cash: paiseToRupees(creditPaise - onlinePaise), online: paiseToRupees(onlinePaise), balance: paiseToRupees(balancePaise) });
     }
 
     return {

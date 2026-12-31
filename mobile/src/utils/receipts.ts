@@ -1,4 +1,5 @@
 import type { Payment } from '../api/types';
+import { formatINR } from './money';
 
 /** A payment as the user entered it: its records added back together. */
 export type Receipt = Payment & {
@@ -6,6 +7,8 @@ export type Receipt = Payment & {
   covers: string | null;
   /** "Cash", "Online", or "Cash + online" when money came both ways at one sale. */
   modeLabel: string;
+  /** "₹500 cash + ₹200 online" when money came both ways; null otherwise. */
+  split: string | null;
 };
 
 /**
@@ -32,18 +35,19 @@ export function mergeReceipts(payments: Payment[]): Receipt[] {
     return `${p.customerId}|${p.paymentMode}|${p.createdAt.slice(0, 19)}`;
   };
 
-  const groups = new Map<string, { first: Payment; paise: number; oldDues: boolean; sales: Set<string>; modes: Set<string>; atSale?: Payment }>();
+  const groups = new Map<string, { first: Payment; paise: number; onlinePaise: number; oldDues: boolean; sales: Set<string>; modes: Set<string>; atSale?: Payment }>();
   for (const p of payments) {
     const key = keyOf(p);
-    const g = groups.get(key) ?? { first: p, paise: 0, oldDues: false, sales: new Set<string>(), modes: new Set<string>() };
+    const g = groups.get(key) ?? { first: p, paise: 0, onlinePaise: 0, oldDues: false, sales: new Set<string>(), modes: new Set<string>() };
     g.paise += Math.round(p.amount * 100);
+    if (p.paymentMode === 'ONLINE') g.onlinePaise += Math.round(p.amount * 100);
     if (p.saleId) g.sales.add(p.saleId);
     else g.oldDues = true;
     g.modes.add(p.paymentMode);
     if (p.source === 'SALE_ENTRY' && !g.atSale) g.atSale = p;
     groups.set(key, g);
   }
-  return [...groups.values()].map(({ first, paise, oldDues, sales, modes, atSale }) => {
+  return [...groups.values()].map(({ first, paise, onlinePaise, oldDues, sales, modes, atSale }) => {
     const parts = (oldDues ? 1 : 0) + sales.size;
     const salesText = sales.size ? `${sales.size} sale${sales.size === 1 ? '' : 's'}` : '';
     return {
@@ -52,6 +56,7 @@ export function mergeReceipts(payments: Payment[]): Receipt[] {
       amount: paise / 100,
       covers: parts > 1 ? [oldDues ? 'old dues' : '', salesText].filter(Boolean).join(' + ') : null,
       modeLabel: modes.size > 1 ? 'Cash + online' : first.paymentMode === 'ONLINE' ? 'Online' : 'Cash',
+      split: modes.size > 1 ? `${formatINR((paise - onlinePaise) / 100)} cash + ${formatINR(onlinePaise / 100)} online` : null,
     };
   });
 }

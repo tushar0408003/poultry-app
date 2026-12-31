@@ -17,6 +17,13 @@ export interface PaymentResponse {
   createdAt: Date;
 }
 
+/** Money received on one day, over every payment that matches the list's filters. */
+export interface PaymentDayTotal {
+  date: string;
+  cash: number;
+  online: number;
+}
+
 export type PaymentWithCustomer = Omit<Payment, 'customerId'> & { customerId: CustomerRef | null };
 
 export interface CustomerPaymentStats {
