@@ -14,6 +14,7 @@ import { SupplierPayment, SupplierPaymentSchema } from '../suppliers/supplier-pa
 import { SupplierPaymentsRepository } from '../suppliers/supplier-payments.repository';
 import { Supplier, SupplierSchema } from '../suppliers/supplier.schema';
 import { SuppliersRepository } from '../suppliers/suppliers.repository';
+import { SavedRequest, SavedRequestSchema } from './saved-request.schema';
 import { TransactionService } from './transaction.service';
 
 /**
@@ -22,8 +23,8 @@ import { TransactionService } from './transaction.service';
  * circular module imports (a sale creates payments; a payment updates a sale; a supplier's
  * totals come from purchases and a purchase needs its supplier).
  *
- * Collections: customers, sales, payments, suppliers, purchases, supplierPayments
- * (+ users, registered by AuthModule). Nothing else.
+ * Collections: customers, sales, payments, suppliers, purchases, supplierPayments,
+ * savedRequests (+ users, registered by AuthModule). Nothing else.
  */
 @Global()
 @Module({
@@ -35,6 +36,7 @@ import { TransactionService } from './transaction.service';
       { name: Supplier.name, schema: SupplierSchema },
       { name: Purchase.name, schema: PurchaseSchema },
       { name: SupplierPayment.name, schema: SupplierPaymentSchema },
+      { name: SavedRequest.name, schema: SavedRequestSchema },
     ]),
   ],
   providers: [

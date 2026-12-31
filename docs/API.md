@@ -11,6 +11,11 @@ Every endpoint except `POST /auth/login` and `GET /health` needs `Authorization:
 `message` can be a string or a list of strings. Codes: `400` validation/business rule, `401` not logged in,
 `404` not found, `409` conflict (duplicate shop, customer has sales), `429` too many login attempts.
 
+### Safe repeats
+`POST /sales`, `/payments`, `/payments/allocate`, `/purchases` and `/suppliers/:id/payments` accept an optional `Idempotency-Key` header
+(any unique text, max 100 characters). Sending the same key and body again within 7 days returns the first result and records
+nothing; the same key with a different body is `409`.
+
 ---
 
 ## Auth

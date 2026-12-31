@@ -1,5 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIsFocused } from '@react-navigation/native';
+import { useState } from 'react';
+import { saveOnce } from '../utils/saveOnce';
 import { filterBySearch } from '../utils/search';
 import { customersApi, dashboardApi, paymentsApi, purchasesApi, reportsApi, salesApi, suppliersApi } from './endpoints';
 import type {
@@ -132,9 +134,15 @@ export const useReport = (kind: ReportKind, params: { date?: string; from?: stri
 
 // ---------- mutations ----------
 
+/** Tapping Save again after a lost reply repeats the same save instead of recording a second one. */
+function useSaveOnce<I, R>(save: (input: I, key: string) => Promise<R>, onSuccess: () => unknown) {
+  const [once] = useState(saveOnce);
+  return useMutation({ mutationFn: (input: I) => once((key) => save(input, key)), onSuccess });
+}
+
 export function useCreateSale() {
   const invalidate = useInvalidateInBackground();
-  return useMutation({ mutationFn: (input: SaleInput) => salesApi.create(input), onSuccess: invalidate });
+  return useSaveOnce(salesApi.create, invalidate);
 }
 
 export function useUpdateSale(id: string) {
@@ -149,15 +157,12 @@ export function useDeleteSale() {
 
 export function useAddPayment(saleId: string) {
   const invalidate = useInvalidateAll();
-  return useMutation({ mutationFn: (input: PaymentInput) => paymentsApi.create(saleId, input), onSuccess: invalidate });
+  return useSaveOnce((input: PaymentInput, key) => paymentsApi.create(saleId, input, key), invalidate);
 }
 
 export function useAllocatePayment(customerId: string) {
   const invalidate = useInvalidateAll();
-  return useMutation({
-    mutationFn: (input: PaymentInput) => paymentsApi.allocate(customerId, input),
-    onSuccess: invalidate,
-  });
+  return useSaveOnce((input: PaymentInput, key) => paymentsApi.allocate(customerId, input, key), invalidate);
 }
 
 export const usePaymentReceipt = (id: string) =>
@@ -211,10 +216,7 @@ export function useDeleteSupplier() {
 
 export function useAddSupplierPayment(supplierId: string) {
   const invalidate = useInvalidateAll();
-  return useMutation({
-    mutationFn: (input: SupplierPaymentInput) => suppliersApi.addPayment(supplierId, input),
-    onSuccess: invalidate,
-  });
+  return useSaveOnce((input: SupplierPaymentInput, key) => suppliersApi.addPayment(supplierId, input, key), invalidate);
 }
 
 export function useDeleteSupplierPayment(supplierId: string) {
@@ -224,7 +226,7 @@ export function useDeleteSupplierPayment(supplierId: string) {
 
 export function useCreatePurchase() {
   const invalidate = useInvalidateAll();
-  return useMutation({ mutationFn: (input: PurchaseInput) => purchasesApi.create(input), onSuccess: invalidate });
+  return useSaveOnce(purchasesApi.create, invalidate);
 }
 
 export function useUpdatePurchase(id: string) {

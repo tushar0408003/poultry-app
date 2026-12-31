@@ -487,6 +487,54 @@ describe('Supplier ledger (e2e)', () => {
     });
   });
 
+  describe('a save sent twice (reply lost on a weak network)', () => {
+    const keyed = (url: string, key: string, body: object) => post(url, body).set('Idempotency-Key', key);
+
+    it('records every kind of save once and gives back the first result', async () => {
+      const c = (await post('/customers', { ownerName: 'Repeat Shop', outstanding: 500 }).expect(201)).body.id;
+      const farm = (await post('/suppliers', { ownerName: 'Repeat Farm', outstanding: 900, rate: 100 }).expect(201)).body.id;
+      const twice = async (url: string, body: object) => {
+        const first = (await keyed(url, url, body).expect(201)).body;
+        expect((await keyed(url, url, body).expect(201)).body).toEqual(first);
+        return first;
+      };
+      const pay = { paymentMode: 'CASH', paymentDate: '2026-10-21' };
+      const sale = await twice('/sales', { customerId: c, saleDate: '2026-10-20', weight: 10, totalAmount: 1000, cashReceived: 100 });
+      await twice('/payments', { saleId: sale.id, amount: 200, ...pay });
+      await twice('/payments/allocate', { customerId: c, amount: 300, ...pay });
+      await twice('/purchases', { supplierId: farm, weight: 1 });
+      await twice(`/suppliers/${farm}/payments`, { amount: 400, ...pay });
+      // 500 + 1000 - 100 - 200 - 300, and 900 + 100 - 400
+      expect((await get(`/customers/${c}`)).body.stats).toMatchObject({ salesCount: 1, outstandingBalance: 900 });
+      expect((await get(`/suppliers/${farm}`)).body.stats).toMatchObject({ purchasesCount: 1, paymentsCount: 1, balance: 600 });
+
+      // Changed after the first try: not a repeat, so nothing is recorded and the user is told.
+      await keyed('/payments/allocate', '/payments/allocate', { customerId: c, amount: 301, ...pay }).expect(409);
+      expect((await get(`/customers/${c}`)).body.stats.outstandingBalance).toBe(900);
+      await del(`/customers/${c}`).expect(200);
+      await del(`/suppliers/${farm}`).expect(200);
+    });
+
+    it('a refused save does not use up its key', async () => {
+      const c = (await post('/customers', { ownerName: 'Refused Shop', outstanding: 0 }).expect(201)).body.id;
+      const body = { customerId: c, amount: 50, paymentMode: 'CASH' };
+      await keyed('/payments/allocate', 'refused', body).expect(400);
+      await patch(`/customers/${c}`, { outstanding: 50 }).expect(200);
+      await keyed('/payments/allocate', 'refused', body).expect(201);
+      await del(`/customers/${c}`).expect(200);
+    });
+
+    it.runIf(/replicaSet=/.test(TEST_URI))('copies arriving together are recorded once', async () => {
+      const c = (await post('/customers', { ownerName: 'Double Tap', outstanding: 0 }).expect(201)).body.id;
+      const body = { customerId: c, weight: 1, totalAmount: 10 };
+      const res = await Promise.all(Array.from({ length: 5 }, () => keyed('/sales', 'together', body)));
+      expect(res.map((r) => r.status)).toEqual([201, 201, 201, 201, 201]);
+      expect(new Set(res.map((r) => r.body.id)).size).toBe(1);
+      expect((await get(`/customers/${c}`)).body.stats.salesCount).toBe(1);
+      await del(`/customers/${c}`).expect(200);
+    });
+  });
+
   describe('customer deletion', () => {
     it('deletes a customer together with their sales and payments', async () => {
       const s = (await post('/sales', { customerId: shopB, weight: 1, totalAmount: 10, cashReceived: 4 }).expect(201)).body.id;

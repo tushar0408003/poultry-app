@@ -25,12 +25,12 @@ export class PurchasesService {
   ) {}
 
   /** Creates the purchase at the given rate, or the supplier's current rate. */
-  async create(dto: CreatePurchaseDto): Promise<PurchaseResponse> {
+  async create(dto: CreatePurchaseDto, key?: string): Promise<PurchaseResponse> {
     const supplierId = new Types.ObjectId(dto.supplierId);
     const purchaseDate = dto.purchaseDate ? parseDateOnly(dto.purchaseDate) : this.clock.today();
     this.assertNotFuture(purchaseDate);
 
-    const id = await this.tx.run(async (session) => {
+    const id = await this.tx.runOnce(key, dto, async (session) => {
       const supplier = await this.suppliers.findById(supplierId, session);
       if (!supplier) throw new NotFoundException('Supplier not found');
 

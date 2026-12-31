@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Query } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { PaginationQueryDto } from '../common/pagination.dto';
 import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
@@ -10,13 +10,13 @@ export class PaymentsController {
   constructor(private readonly service: PaymentsService) {}
 
   @Post()
-  create(@Body() dto: CreatePaymentDto) {
-    return this.service.create(dto);
+  create(@Body() dto: CreatePaymentDto, @Headers('idempotency-key') key?: string) {
+    return this.service.create(dto, key);
   }
 
   @Post('allocate')
-  allocate(@Body() dto: AllocatePaymentDto) {
-    return this.service.allocate(dto);
+  allocate(@Body() dto: AllocatePaymentDto, @Headers('idempotency-key') key?: string) {
+    return this.service.allocate(dto, key);
   }
 
   @Get()

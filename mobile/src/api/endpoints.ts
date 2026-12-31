@@ -29,6 +29,9 @@ function clean<T extends object>(params: T): Partial<T> {
   return Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '')) as Partial<T>;
 }
 
+/** The server records a save with the same key only once. */
+const once = (key: string) => ({ headers: { 'Idempotency-Key': key } });
+
 export const authApi = {
   login: (username: string, password: string) =>
     api.post<LoginResponse>('/auth/login', { username, password }).then((r) => r.data),
@@ -54,8 +57,8 @@ export const suppliersApi = {
   remove: (id: string) => api.delete(`/suppliers/${id}`).then((r) => r.data),
   ledger: (id: string) => api.get<SupplierLedger>(`/suppliers/${id}/ledger`).then((r) => r.data),
   payments: (id: string) => api.get<SupplierPayment[]>(`/suppliers/${id}/payments`).then((r) => r.data),
-  addPayment: (id: string, input: SupplierPaymentInput) =>
-    api.post<SupplierPayment>(`/suppliers/${id}/payments`, input).then((r) => r.data),
+  addPayment: (id: string, input: SupplierPaymentInput, key: string) =>
+    api.post<SupplierPayment>(`/suppliers/${id}/payments`, input, once(key)).then((r) => r.data),
   removePayment: (id: string, paymentId: string) =>
     api.delete<{ deleted: true }>(`/suppliers/${id}/payments/${paymentId}`).then((r) => r.data),
 };
@@ -64,7 +67,7 @@ export const purchasesApi = {
   bySupplier: (supplierId: string, page = 1) =>
     api.get<Paginated<Purchase>>('/purchases', { params: { supplierId, page, limit: 20 } }).then((r) => r.data),
   get: (id: string) => api.get<Purchase>(`/purchases/${id}`).then((r) => r.data),
-  create: (input: PurchaseInput) => api.post<Purchase>('/purchases', input).then((r) => r.data),
+  create: (input: PurchaseInput, key: string) => api.post<Purchase>('/purchases', input, once(key)).then((r) => r.data),
   update: (id: string, input: Partial<PurchaseInput>) => api.patch<Purchase>(`/purchases/${id}`, input).then((r) => r.data),
   remove: (id: string) => api.delete<{ deleted: true }>(`/purchases/${id}`).then((r) => r.data),
 };
@@ -72,17 +75,17 @@ export const purchasesApi = {
 export const salesApi = {
   list: (query: SalesQuery) => api.get<Paginated<Sale>>('/sales', { params: clean(query) }).then((r) => r.data),
   get: (id: string) => api.get<SaleDetail>(`/sales/${id}`).then((r) => r.data),
-  create: (input: SaleInput) => api.post<SaleDetail>('/sales', input).then((r) => r.data),
+  create: (input: SaleInput, key: string) => api.post<SaleDetail>('/sales', input, once(key)).then((r) => r.data),
   update: (id: string, input: Partial<SaleInput>) => api.patch<SaleDetail>(`/sales/${id}`, input).then((r) => r.data),
   remove: (id: string) => api.delete<{ deleted: true; paymentsDeleted: number }>(`/sales/${id}`).then((r) => r.data),
 };
 
 export const paymentsApi = {
-  create: (saleId: string, input: PaymentInput) =>
-    api.post<{ payment: Payment; sale: Sale }>('/payments', { saleId, ...input }).then((r) => r.data),
-  allocate: (customerId: string, input: PaymentInput) =>
+  create: (saleId: string, input: PaymentInput, key: string) =>
+    api.post<{ payment: Payment; sale: Sale }>('/payments', { saleId, ...input }, once(key)).then((r) => r.data),
+  allocate: (customerId: string, input: PaymentInput, key: string) =>
     api
-      .post<{ payments: Payment[]; totalAllocated: number }>('/payments/allocate', { customerId, ...input })
+      .post<{ payments: Payment[]; totalAllocated: number }>('/payments/allocate', { customerId, ...input }, once(key))
       .then((r) => r.data),
   list: (query: PaymentsQuery, page: number) =>
     api.get<Paginated<Payment>>('/payments', { params: clean({ ...query, page, limit: 20 }) }).then((r) => r.data),

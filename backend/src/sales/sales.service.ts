@@ -34,7 +34,7 @@ export class SalesService {
    * non-zero amount received at the time of sale (cash and/or online), for the full amount entered.
    * The customer's balance is simply old due + sales - paid, so the payment may be anything up to that.
    */
-  async create(dto: CreateSaleDto): Promise<SaleDetailResponse> {
+  async create(dto: CreateSaleDto, key?: string): Promise<SaleDetailResponse> {
     const customerId = new Types.ObjectId(dto.customerId);
     const saleDate = dto.saleDate ? parseDateOnly(dto.saleDate) : this.clock.today();
     this.assertNotFuture(saleDate, 'Sale date');
@@ -46,7 +46,7 @@ export class SalesService {
     const onlineReceived = toPaise(dto.onlineReceived ?? 0);
     const totalPaise = toPaise(totalAmount);
 
-    const saleId = await this.tx.run(async (session) => {
+    const saleId = await this.tx.runOnce(key, dto, async (session) => {
       const customer = await this.customers.findById(customerId, session);
       if (!customer) throw new NotFoundException('Customer not found');
       await this.assertNotMoreThanOwed(cashReceived + onlineReceived, totalPaise, customerId, 0, session);

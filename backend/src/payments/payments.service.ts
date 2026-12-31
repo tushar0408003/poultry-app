@@ -39,12 +39,12 @@ export class PaymentsService {
    * paid/remaining amounts are recalculated from all its payments. Anything above what this sale still
    * owes goes, in the same receipt, to the customer's other debts: old dues first, then the oldest sales.
    */
-  async create(dto: CreatePaymentDto): Promise<{ payment: PaymentResponse; sale: SaleResponse }> {
+  async create(dto: CreatePaymentDto, key?: string): Promise<{ payment: PaymentResponse; sale: SaleResponse }> {
     const saleId = new Types.ObjectId(dto.saleId);
     const parts = this.partsOf(dto);
     const paymentDate = this.paymentDate(dto.paymentDate);
 
-    const paymentId = await this.tx.run((session) => this.recordForSale(saleId, parts, paymentDate, session));
+    const paymentId = await this.tx.runOnce(key, dto, (session) => this.recordForSale(saleId, parts, paymentDate, session));
     return this.paymentWithSale(paymentId);
   }
 
@@ -93,12 +93,12 @@ export class PaymentsService {
   }
 
   /** Splits a lump-sum payment across the customer's oldest unpaid sales. */
-  async allocate(dto: AllocatePaymentDto): Promise<{ payments: PaymentResponse[]; totalAllocated: number }> {
+  async allocate(dto: AllocatePaymentDto, key?: string): Promise<{ payments: PaymentResponse[]; totalAllocated: number }> {
     const customerId = new Types.ObjectId(dto.customerId);
     const parts = this.partsOf(dto);
     const paymentDate = this.paymentDate(dto.paymentDate);
 
-    const ids = await this.tx.run((session) => this.recordAllocation(customerId, parts, paymentDate, session));
+    const ids = await this.tx.runOnce(key, dto, (session) => this.recordAllocation(customerId, parts, paymentDate, session));
 
     const payments = await Promise.all(ids.map((id) => this.payments.findById(id)));
     return {
@@ -270,10 +270,9 @@ export class PaymentsService {
   async customerBalance(customerId: Types.ObjectId, session?: ClientSession): Promise<number> {
     const customer = await this.customers.findById(customerId, session);
     if (!customer) throw new NotFoundException('Customer not found');
-    const [[stats], [paid]] = await Promise.all([
-      this.sales.customerStats([customerId], session),
-      this.payments.customerPaymentStats([customerId], session),
-    ]);
+    // One after the other: MongoDB does not support parallel operations in a transaction.
+    const [stats] = await this.sales.customerStats([customerId], session);
+    const [paid] = await this.payments.customerPaymentStats([customerId], session);
     return oldDuesLeftPaise(customer.outstandingPaise ?? 0, stats, paid) + (stats?.remaining ?? 0);
   }
 
@@ -284,10 +283,9 @@ export class PaymentsService {
       if (!customer) throw new NotFoundException('Customer not found');
       outstandingPaise = customer.outstandingPaise ?? 0;
     }
-    const [[stats], [paid]] = await Promise.all([
-      this.sales.customerStats([customerId], session),
-      this.payments.customerPaymentStats([customerId], session),
-    ]);
+    // One after the other: MongoDB does not support parallel operations in a transaction.
+    const [stats] = await this.sales.customerStats([customerId], session);
+    const [paid] = await this.payments.customerPaymentStats([customerId], session);
     return oldDuesLeftPaise(outstandingPaise, stats, paid);
   }
 

@@ -1,8 +1,9 @@
-import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectConnection } from '@nestjs/mongoose';
-import type { ClientSession, Connection } from 'mongoose';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import type { ClientSession, Connection, Model } from 'mongoose';
 import { flag, isProduction } from '../config/env.validation';
+import { SavedRequest } from './saved-request.schema';
 
 /**
  * Runs multi-document writes atomically.
@@ -20,6 +21,7 @@ export class TransactionService implements OnApplicationBootstrap {
   constructor(
     @InjectConnection() private readonly connection: Connection,
     private readonly config: ConfigService,
+    @InjectModel(SavedRequest.name) private readonly requests: Model<SavedRequest>,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -55,6 +57,39 @@ export class TransactionService implements OnApplicationBootstrap {
       return await session.withTransaction(() => work(session));
     } finally {
       await session.endSession();
+    }
+  }
+
+  /**
+   * run(), but a repeat of a save that already went through returns the first result and writes nothing.
+   * The key is stored in the same transaction as the work, so there is never one without the other.
+   * shortcut: on standalone MongoDB two copies arriving at the same moment are both recorded; production requires transactions.
+   */
+  async runOnce<T>(key: string | undefined, payload: unknown, work: (session: ClientSession | undefined) => Promise<T>): Promise<T> {
+    if (!key) return this.run(work);
+    if (key.length > 100) throw new BadRequestException('Idempotency-Key is too long');
+    const sent = JSON.stringify(payload);
+    const earlier = async (session?: ClientSession): Promise<{ result: T } | null> => {
+      const saved = await this.requests.findById(key).session(session ?? null).lean<SavedRequest>().exec();
+      if (!saved) return null;
+      if (saved.payload !== sent) {
+        throw new ConflictException('Your first save did go through, with the earlier values. Check the list before saving again.');
+      }
+      return { result: saved.result as T };
+    };
+    try {
+      return await this.run(async (session) => {
+        const done = await earlier(session);
+        if (done) return done.result;
+        const result = await work(session);
+        await this.requests.create([{ _id: key, payload: sent, result }], { session });
+        return result;
+      });
+    } catch (e) {
+      // Another copy of this save was committed while this one was running.
+      const done = (e as { code?: number }).code === 11000 ? await earlier() : null;
+      if (!done) throw e;
+      return done.result;
     }
   }
 }

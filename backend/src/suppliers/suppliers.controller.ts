@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Query } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
 import { CreateSupplierPaymentDto } from './dto/supplier-payment.dto';
@@ -46,8 +46,12 @@ export class SuppliersController {
   }
 
   @Post(':id/payments')
-  addPayment(@Param('id', ParseObjectIdPipe) id: Types.ObjectId, @Body() dto: CreateSupplierPaymentDto) {
-    return this.service.addPayment(id, dto);
+  addPayment(
+    @Param('id', ParseObjectIdPipe) id: Types.ObjectId,
+    @Body() dto: CreateSupplierPaymentDto,
+    @Headers('idempotency-key') key?: string,
+  ) {
+    return this.service.addPayment(id, dto, key);
   }
 
   @Delete(':id/payments/:paymentId')

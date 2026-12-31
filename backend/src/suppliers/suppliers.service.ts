@@ -123,18 +123,17 @@ export class SuppliersService {
   }
 
   /** Records money paid to the supplier. It cannot be more than the balance owed. */
-  async addPayment(supplierId: Types.ObjectId, dto: CreateSupplierPaymentDto): Promise<SupplierPaymentResponse> {
+  async addPayment(supplierId: Types.ObjectId, dto: CreateSupplierPaymentDto, key?: string): Promise<SupplierPaymentResponse> {
     const paymentDate = dto.paymentDate ? parseDateOnly(dto.paymentDate) : this.clock.today();
     if (this.clock.isFuture(paymentDate)) throw new BadRequestException('Payment date cannot be in the future');
     const amountPaise = rupeesToPaise(dto.amount);
 
-    const payment = await this.tx.run(async (session) => {
+    const payment = await this.tx.runOnce(key, { supplierId, ...dto }, async (session) => {
       const supplier = await this.suppliers.findById(supplierId, session);
       if (!supplier) throw new NotFoundException('Supplier not found');
-      const [[stats], [paid]] = await Promise.all([
-        this.purchases.supplierStats([supplierId], session),
-        this.payments.totals([supplierId], session),
-      ]);
+      // One after the other: MongoDB does not support parallel operations in a transaction.
+      const [stats] = await this.purchases.supplierStats([supplierId], session);
+      const [paid] = await this.payments.totals([supplierId], session);
       const balancePaise = supplierBalancePaise(supplier.outstandingPaise ?? 0, stats, paid);
       if (amountPaise > balancePaise) {
         throw new BadRequestException(

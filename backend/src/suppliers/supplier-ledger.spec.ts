@@ -35,7 +35,7 @@ function service(calls: string[] = []) {
     create: async (data: object) => ({ _id: new Types.ObjectId(), ...data }),
     deleteBySupplier: async () => (calls.push('payments'), payments.length),
   };
-  const tx = { run: <T>(work: (s: undefined) => Promise<T>) => work(undefined) };
+  const tx = { run: <T>(work: (s: undefined) => Promise<T>) => work(undefined), runOnce: (_key: unknown, _payload: unknown, work: (s: undefined) => unknown) => work(undefined) };
   const clock = { today: () => day('2026-11-18'), isFuture: (d: Date) => d > day('2026-11-18') };
   return new SuppliersService(suppliers as never, purchasesRepo as never, paymentsRepo as never, tx as never, clock as never);
 }

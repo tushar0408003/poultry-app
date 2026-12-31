@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Query } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
 import { CreateSaleDto, ListSalesQueryDto, UpdateSaleDto } from './dto/sale.dto';
@@ -9,8 +9,8 @@ export class SalesController {
   constructor(private readonly service: SalesService) {}
 
   @Post()
-  create(@Body() dto: CreateSaleDto) {
-    return this.service.create(dto);
+  create(@Body() dto: CreateSaleDto, @Headers('idempotency-key') key?: string) {
+    return this.service.create(dto, key);
   }
 
   @Get()
