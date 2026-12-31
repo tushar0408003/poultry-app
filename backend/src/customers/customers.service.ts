@@ -35,10 +35,9 @@ export class CustomersService {
 
   /** All customers with their lifetime totals and current outstanding balance. */
   async list(search?: string): Promise<CustomerResponse[]> {
-    const customers = await this.customers.list(search);
-    if (customers.length === 0) return [];
-    const ids = customers.map((c) => c._id);
-    const [stats, payments] = await Promise.all([
+    const ids = search?.trim() ? await this.customers.findIdsBySearch(search) : undefined;
+    const [customers, stats, payments] = await Promise.all([
+      this.customers.list(search),
       this.sales.customerStats(ids),
       this.payments.customerPaymentStats(ids),
     ]);

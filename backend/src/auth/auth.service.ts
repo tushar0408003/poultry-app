@@ -9,7 +9,8 @@ import type { AuthUser, JwtPayload } from './auth.interfaces';
 
 const BCRYPT_ROUNDS = 12;
 // Compared against when the username does not exist, so response time does not reveal valid usernames.
-const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', BCRYPT_ROUNDS);
+// Precomputed (hashing at startup slowed every cold start); its cost must equal BCRYPT_ROUNDS.
+const DUMMY_HASH = '$2b$12$JdS/PPgHsyJPjIrkoPvwkeoZuIRzZf6Xt5M7L7uAF4rD/ZZNZ581S';
 // Per-account guard against guessing from many IPs (the per-IP throttle alone can be sidestepped).
 export const MAX_FAILED_LOGINS = 5;
 const LOCK_MS = 15 * 60_000;

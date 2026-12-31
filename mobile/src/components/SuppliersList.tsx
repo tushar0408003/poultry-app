@@ -5,15 +5,13 @@ import { errorMessage } from '../api/client';
 import { useSuppliers } from '../api/hooks';
 import { colors, font, gutter, spacing } from '../theme';
 import { formatINR } from '../utils/money';
-import { useDebounced } from '../utils/useDebounced';
 import { Avatar, EmptyState, ErrorState, Input, Loading } from './ui';
 import { usePullToRefresh } from '../utils/usePullToRefresh';
 
 /** Searchable supplier list: rate, weight and balance owed. Used as the Suppliers section of the Customers screen. */
 export function SuppliersList({ onOpen }: { onOpen: (id: string) => void }) {
   const [search, setSearch] = useState('');
-  const debounced = useDebounced(search.trim());
-  const { data, isLoading, error, refetch } = useSuppliers(debounced || undefined);
+  const { data, isLoading, error, refetch } = useSuppliers(search);
   const pull = usePullToRefresh(refetch);
   const listBottom = useListBottomPadding();
 
@@ -44,7 +42,7 @@ export function SuppliersList({ onOpen }: { onOpen: (id: string) => void }) {
         ) : error ? (
           <ErrorState message={errorMessage(error)} onRetry={refetch} />
         ) : (
-          <EmptyState icon="cube-outline" message={debounced ? 'No suppliers match your search.' : 'No suppliers yet. Tap + to add one.'} />
+          <EmptyState icon="cube-outline" message={search.trim() ? 'No suppliers match your search.' : 'No suppliers yet. Tap + to add one.'} />
         )
       }
       renderItem={({ item }) => {

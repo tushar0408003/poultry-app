@@ -52,5 +52,6 @@ export class Sale {
 export type SaleDocument = HydratedDocument<Sale>;
 export const SaleSchema = SchemaFactory.createForClass(Sale);
 SaleSchema.index({ customerId: 1, saleDate: -1 });
-SaleSchema.index({ saleDate: -1, createdAt: -1 });
+// Same fields as the list sort, _id included: without it MongoDB sorts every sale to show one page.
+SaleSchema.index({ saleDate: -1, createdAt: -1, _id: -1 });
 SaleSchema.index({ remaining: 1 });

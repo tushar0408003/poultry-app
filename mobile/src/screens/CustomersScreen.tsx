@@ -11,7 +11,6 @@ import type { TabScreenProps } from '../navigation/types';
 import { colors, font, gutter, spacing } from '../theme';
 import { daysAgo } from '../utils/dates';
 import { formatINR } from '../utils/money';
-import { useDebounced } from '../utils/useDebounced';
 import { usePullToRefresh } from '../utils/usePullToRefresh';
 
 type Section = 'customers' | 'suppliers';
@@ -61,8 +60,7 @@ export function CustomersScreen({ navigation, route }: TabScreenProps<'Customers
 
 function CustomersList({ onOpen }: { onOpen: (id: string) => void }) {
   const [search, setSearch] = useState('');
-  const debounced = useDebounced(search.trim());
-  const { data, isLoading, error, refetch } = useCustomers(debounced || undefined);
+  const { data, isLoading, error, refetch } = useCustomers(search);
   const pull = usePullToRefresh(refetch);
   const listBottom = useListBottomPadding();
 
@@ -95,7 +93,7 @@ function CustomersList({ onOpen }: { onOpen: (id: string) => void }) {
         ) : error ? (
           <ErrorState message={errorMessage(error)} onRetry={refetch} />
         ) : (
-          <EmptyState icon="people-outline" message={debounced ? 'No customers match your search.' : 'No customers yet. Tap + to add one, or add one while entering a sale.'} />
+          <EmptyState icon="people-outline" message={search.trim() ? 'No customers match your search.' : 'No customers yet. Tap + to add one, or add one while entering a sale.'} />
         )
       }
       renderItem={({ item }) => (

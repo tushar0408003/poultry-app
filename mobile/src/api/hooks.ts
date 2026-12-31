@@ -1,5 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIsFocused } from '@react-navigation/native';
+import { filterBySearch } from '../utils/search';
 import { customersApi, dashboardApi, paymentsApi, purchasesApi, reportsApi, salesApi, suppliersApi } from './endpoints';
 import type {
   CustomerInput,
@@ -17,12 +18,12 @@ export const queryKeys = {
   dashboard: (date: string) => ['dashboard', date] as const,
   sales: (query: SalesQuery) => ['sales', query] as const,
   sale: (id: string) => ['sale', id] as const,
-  customers: (search?: string) => ['customers', search ?? ''] as const,
+  customers: ['customers'] as const,
   customer: (id: string) => ['customer', id] as const,
   payments: (query: PaymentsQuery) => ['payments', query] as const,
   customerPayments: (id: string) => ['customerPayments', id] as const,
   customerLedger: (id: string) => ['customerLedger', id] as const,
-  suppliers: (search?: string) => ['suppliers', search ?? ''] as const,
+  suppliers: ['suppliers'] as const,
   supplier: (id: string) => ['supplier', id] as const,
   supplierPurchases: (supplierId: string) => ['supplierPurchases', supplierId] as const,
   purchase: (id: string) => ['purchase', id] as const,
@@ -41,6 +42,15 @@ function useInvalidateAll() {
   return () => client.invalidateQueries();
 }
 
+/**
+ * Same, but saving does not wait for the refetch. Only for changes that leave no outdated figures on
+ * screen; edits and payments wait, so an old balance is never shown as if nothing was saved.
+ */
+function useInvalidateInBackground() {
+  const invalidate = useInvalidateAll();
+  return () => void invalidate();
+}
+
 // ---------- queries ----------
 
 export const useDashboard = (date: string) =>
@@ -56,11 +66,12 @@ export const useSalesInfinite = (query: Omit<SalesQuery, 'page'>) =>
 
 export const useSale = (id: string) => useQuery({ subscribed: useIsFocused(), queryKey: queryKeys.sale(id), queryFn: () => salesApi.get(id) });
 
-export const useCustomers = (search?: string) =>
+/** The server sends every customer anyway, so searching happens on the phone: instant, and no request per keystroke. */
+export const useCustomers = (search = '') =>
   useQuery({ subscribed: useIsFocused(),
-    queryKey: queryKeys.customers(search),
-    queryFn: () => customersApi.list(search),
-    placeholderData: keepPreviousData,
+    queryKey: queryKeys.customers,
+    queryFn: () => customersApi.list(),
+    select: (all) => filterBySearch(all, search),
   });
 
 export const useCustomer = (id: string) =>
@@ -85,11 +96,11 @@ export const useAllPayments = (query: PaymentsQuery) =>
 export const useCustomerLedger = (id: string) =>
   useQuery({ subscribed: useIsFocused(), queryKey: queryKeys.customerLedger(id), queryFn: () => customersApi.ledger(id) });
 
-export const useSuppliers =(search?: string) =>
+export const useSuppliers = (search = '') =>
   useQuery({ subscribed: useIsFocused(),
-    queryKey: queryKeys.suppliers(search),
-    queryFn: () => suppliersApi.list(search),
-    placeholderData: keepPreviousData,
+    queryKey: queryKeys.suppliers,
+    queryFn: () => suppliersApi.list(),
+    select: (all) => filterBySearch(all, search),
   });
 
 export const useSupplier = (id: string) =>
@@ -122,7 +133,7 @@ export const useReport = (kind: ReportKind, params: { date?: string; from?: stri
 // ---------- mutations ----------
 
 export function useCreateSale() {
-  const invalidate = useInvalidateAll();
+  const invalidate = useInvalidateInBackground();
   return useMutation({ mutationFn: (input: SaleInput) => salesApi.create(input), onSuccess: invalidate });
 }
 
@@ -132,7 +143,7 @@ export function useUpdateSale(id: string) {
 }
 
 export function useDeleteSale() {
-  const invalidate = useInvalidateAll();
+  const invalidate = useInvalidateInBackground();
   return useMutation({ mutationFn: (id: string) => salesApi.remove(id), onSuccess: invalidate });
 }
 
@@ -163,7 +174,7 @@ export function useDeletePayment() {
 }
 
 export function useCreateCustomer() {
-  const invalidate = useInvalidateAll();
+  const invalidate = useInvalidateInBackground();
   return useMutation({ mutationFn: (input: CustomerInput) => customersApi.create(input), onSuccess: invalidate });
 }
 
@@ -176,12 +187,12 @@ export function useUpdateCustomer(id: string) {
 }
 
 export function useDeleteCustomer() {
-  const invalidate = useInvalidateAll();
+  const invalidate = useInvalidateInBackground();
   return useMutation({ mutationFn: (id: string) => customersApi.remove(id), onSuccess: invalidate });
 }
 
 export function useCreateSupplier() {
-  const invalidate = useInvalidateAll();
+  const invalidate = useInvalidateInBackground();
   return useMutation({ mutationFn: (input: SupplierInput) => suppliersApi.create(input), onSuccess: invalidate });
 }
 
@@ -194,7 +205,7 @@ export function useUpdateSupplier(id: string) {
 }
 
 export function useDeleteSupplier() {
-  const invalidate = useInvalidateAll();
+  const invalidate = useInvalidateInBackground();
   return useMutation({ mutationFn: (id: string) => suppliersApi.remove(id), onSuccess: invalidate });
 }
 

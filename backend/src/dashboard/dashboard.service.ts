@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { BusinessClock } from '../common/business-clock.service';
-import { dayRange, formatDateOnly, monthRange, parseDateOnly, weekRange } from '../common/dates';
+import { dayRange, formatDateOnly, parseDateOnly } from '../common/dates';
 import { toPaymentResponse } from '../payments/payment.mapper';
 import { PaymentsRepository } from '../payments/payments.repository';
 import { ReportsService } from '../reports/reports.service';
@@ -19,10 +19,8 @@ export class DashboardService {
 
   async summary(date?: string): Promise<DashboardSummary> {
     const day = date ? parseDateOnly(date) : this.clock.today();
-    const [today, week, month, outstanding, recentSales, recentPayments] = await Promise.all([
+    const [today, outstanding, recentSales, recentPayments] = await Promise.all([
       this.reports.summary(dayRange(day)),
-      this.reports.summary(weekRange(day)),
-      this.reports.summary(monthRange(day)),
       this.reports.currentOutstanding(),
       this.sales.recent(day, 8),
       // More records than rows shown: the app joins the parts of one payment back together.
@@ -41,8 +39,6 @@ export class DashboardService {
         totalReceived: today.collections.total,
       },
       currentOutstanding: outstanding,
-      week,
-      month,
       recentSales: recentSales.map(toSaleResponse),
       recentPayments: recentPayments.map(toPaymentResponse),
     };

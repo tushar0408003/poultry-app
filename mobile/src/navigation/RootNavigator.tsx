@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { useQueryClient } from '@tanstack/react-query';
 import { Platform } from 'react-native';
 import { useAuth } from '../auth/AuthContext';
 import { Loading } from '../components/ui';
@@ -42,12 +41,9 @@ const TAB_ICONS: Record<keyof TabParamList, keyof typeof Ionicons.glyphMap> = {
 };
 
 function MainTabs() {
-  const queryClient = useQueryClient();
   return (
     <Tab.Navigator
       tabBar={(props) => <GlassTabBar {...props} />}
-      // Switching tabs refetches what's on screen, so totals entered elsewhere (or on another phone) show up.
-      screenListeners={{ focus: () => void queryClient.invalidateQueries() }}
       screenOptions={({ route }) => ({
         headerTitleStyle: { fontSize: 22, fontWeight: '700' },
         headerShadowVisible: false,

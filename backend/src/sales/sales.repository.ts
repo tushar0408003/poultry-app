@@ -83,7 +83,7 @@ export class SalesRepository {
   }
 
 
-  /** Lifetime purchase/payment totals per customer. */
+  /** Lifetime purchase/payment totals per customer. Leave the ids out for everyone: faster than listing them all. */
   customerStats(customerIds?: Types.ObjectId[], session?: ClientSession): Promise<CustomerSalesStats[]> {
     const pipeline: PipelineStage[] = [];
     if (customerIds) pipeline.push({ $match: { customerId: { $in: customerIds } } });
@@ -113,18 +113,6 @@ export class SalesRepository {
       ])
       .exec();
     return row ?? EMPTY_TOTALS;
-  }
-
-  /** Current unpaid amount across ALL sales, regardless of date. */
-  async currentOutstanding(): Promise<{ remainingPaise: number; customers: number; sales: number }> {
-    const [row] = await this.model
-      .aggregate<{ remainingPaise: number; customers: number; sales: number }>([
-        { $match: { remaining: { $gt: 0 } } },
-        { $group: { _id: null, remainingPaise: { $sum: paise('$remaining') }, sales: { $sum: 1 }, c: { $addToSet: '$customerId' } } },
-        { $project: { _id: 0, remainingPaise: 1, sales: 1, customers: { $size: '$c' } } },
-      ])
-      .exec();
-    return row ?? { remainingPaise: 0, customers: 0, sales: 0 };
   }
 
   /** Per-day ("%Y-%m-%d") or per-month ("%Y-%m") sales buckets. */

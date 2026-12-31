@@ -96,8 +96,7 @@ Response (also returned by GET/PATCH `/sales/:id`):
 ```json
 { "date": "2026-11-03", "isToday": true,
   "day": { "totalWeight": 120, "totalSales": 24000, "salesCount": 4, "cashReceived": 12000, "onlineReceived": 6000, "totalReceived": 18000 },
-  "currentOutstanding": { "amount": 45200, "customers": 6, "sales": 9 },
-  "week": { /* PeriodSummary */ }, "month": { /* PeriodSummary */ },
+  "currentOutstanding": { "amount": 45200, "customers": 6 },
   "recentSales": [ /* 8 latest sales on/before date */ ], "recentPayments": [ /* 5 latest payments */ ] }
 ```
 `cashReceived` / `onlineReceived` are payments **dated that day**, including payments for older sales.

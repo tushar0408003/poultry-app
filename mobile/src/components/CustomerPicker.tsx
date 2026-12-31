@@ -7,7 +7,6 @@ import { useCreateCustomer, useCustomers } from '../api/hooks';
 import type { CustomerSummary } from '../api/types';
 import { colors, font, gutter, radius, spacing, touch } from '../theme';
 import { formatINR, toPaise } from '../utils/money';
-import { useDebounced } from '../utils/useDebounced';
 import { Avatar, Banner, Button, Chip, Field, IconButton, Input } from './ui';
 
 /**
@@ -33,8 +32,7 @@ export function CustomerPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const debounced = useDebounced(search);
-  const { data, isFetching, error: loadError } = useCustomers(open ? debounced : undefined);
+  const { data, isFetching, error: loadError, refetch } = useCustomers(search);
   const createCustomer = useCreateCustomer();
   // Adding a new customer is a second step, so their old dues can be entered too.
   const [adding, setAdding] = useState(false);
@@ -45,7 +43,13 @@ export function CustomerPicker({
   const exact = data?.find((c) => c.ownerName.toLowerCase() === typed.toLowerCase());
   const exactMatch = !!exact;
   // What the keyboard's Enter key picks: the exact name, else the only result. Never guesses between several.
-  const enterPick = typed && debounced === search && !isFetching ? (exact ?? (data?.length === 1 ? data[0] : undefined)) : undefined;
+  const enterPick = typed && !isFetching ? (exact ?? (data?.length === 1 ? data[0] : undefined)) : undefined;
+
+  const openList = () => {
+    setOpen(true);
+    // A customer just added on another phone must be found here, or they would be added twice.
+    void refetch();
+  };
 
   const select = (c: CustomerSummary | null) => {
     onChange(c);
@@ -69,21 +73,21 @@ export function CustomerPicker({
   return (
     <>
       {renderTrigger ? (
-        renderTrigger(() => setOpen(true))
+        renderTrigger(openList)
       ) : chip ? (
         <Chip
           label={value ? value.ownerName : placeholder}
           icon="person-outline"
           active={!!value}
           dropdown
-          onPress={() => setOpen(true)}
+          onPress={openList}
           onClear={() => onChange(null)}
         />
       ) : (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={value ? `Customer: ${value.ownerName}. Tap to change` : placeholder}
-          onPress={() => setOpen(true)}
+          onPress={openList}
           style={[styles.box, error && { borderColor: colors.danger }]}
         >
           {value ? <Avatar name={value.ownerName} size={32} /> : <Ionicons name="storefront-outline" size={20} color={colors.primary} />}

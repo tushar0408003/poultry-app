@@ -32,7 +32,6 @@ export interface CurrentOutstanding {
   /** Everything customers owe now: unpaid sales + unpaid old dues (matches the customer list total). */
   amount: number;
   customers: number;
-  sales: number;
 }
 
 export interface SeriesPoint {

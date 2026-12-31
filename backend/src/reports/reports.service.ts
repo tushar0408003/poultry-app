@@ -96,12 +96,10 @@ export class ReportsService {
    * Same per-customer figure as the customer list, so the totals always match.
    */
   async currentOutstanding(): Promise<CurrentOutstanding> {
-    const customers = await this.customers.list();
-    const ids = customers.map((c) => c._id);
-    const [salesStats, paymentStats, unpaidSales] = await Promise.all([
-      ids.length ? this.sales.customerStats(ids) : [],
-      ids.length ? this.payments.customerPaymentStats(ids) : [],
-      this.sales.currentOutstanding(),
+    const [customers, salesStats, paymentStats] = await Promise.all([
+      this.customers.list(),
+      this.sales.customerStats(),
+      this.payments.customerPaymentStats(),
     ]);
     const salesById = new Map(salesStats.map((s) => [s.customerId.toString(), s]));
     const paidById = new Map(paymentStats.map((p) => [p._id.toString(), p]));
@@ -118,7 +116,7 @@ export class ReportsService {
         owing++;
       }
     }
-    return { amount: paiseToRupees(totalPaise), customers: owing, sales: unpaidSales.sales };
+    return { amount: paiseToRupees(totalPaise), customers: owing };
   }
 
   private async build(kind: PeriodKind, range: DateRange): Promise<Report> {

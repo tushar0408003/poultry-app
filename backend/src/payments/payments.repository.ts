@@ -64,14 +64,14 @@ export class PaymentsRepository {
     return { cashPaise: row?.cashPaise ?? 0, onlinePaise: row?.onlinePaise ?? 0 };
   }
 
-  /** Per customer: payments against outstanding (no sale) by mode, and the latest payment date. */
-  customerPaymentStats(customerIds: Types.ObjectId[], session?: ClientSession): Promise<CustomerPaymentStats[]> {
+  /** Per customer: payments against outstanding (no sale) by mode, and the latest payment date. No ids = everyone. */
+  customerPaymentStats(customerIds?: Types.ObjectId[], session?: ClientSession): Promise<CustomerPaymentStats[]> {
     const againstOutstanding = (mode: PaymentMode) => ({
       $sum: { $cond: [{ $and: [{ $eq: ['$saleId', null] }, { $eq: ['$paymentMode', mode] }] }, paiseOf('$amount'), 0] },
     });
     return this.model
       .aggregate<CustomerPaymentStats>([
-        { $match: { customerId: { $in: customerIds } } },
+        ...(customerIds ? [{ $match: { customerId: { $in: customerIds } } }] : []),
         {
           $group: {
             _id: '$customerId',

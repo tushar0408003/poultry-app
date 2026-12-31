@@ -62,4 +62,5 @@ export const PaymentSchema = SchemaFactory.createForClass(Payment);
 PaymentSchema.index({ saleId: 1 });
 PaymentSchema.index({ receiptId: 1 });
 PaymentSchema.index({ customerId: 1, paymentDate: -1 });
-PaymentSchema.index({ paymentDate: -1, createdAt: -1 });
+// Same fields as the list sort, _id included: without it MongoDB sorts every payment to show one page.
+PaymentSchema.index({ paymentDate: -1, createdAt: -1, _id: -1 });

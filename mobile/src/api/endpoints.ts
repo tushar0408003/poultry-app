@@ -38,7 +38,7 @@ export const authApi = {
 };
 
 export const customersApi = {
-  list: (search?: string) => api.get<Customer[]>('/customers', { params: clean({ search }) }).then((r) => r.data),
+  list: () => api.get<Customer[]>('/customers').then((r) => r.data),
   get: (id: string) => api.get<Customer>(`/customers/${id}`).then((r) => r.data),
   create: (input: CustomerInput) => api.post<Customer>('/customers', input).then((r) => r.data),
   update: (id: string, input: Partial<CustomerInput>) => api.patch<Customer>(`/customers/${id}`, input).then((r) => r.data),
@@ -47,7 +47,7 @@ export const customersApi = {
 };
 
 export const suppliersApi = {
-  list: (search?: string) => api.get<Supplier[]>('/suppliers', { params: clean({ search }) }).then((r) => r.data),
+  list: () => api.get<Supplier[]>('/suppliers').then((r) => r.data),
   get: (id: string) => api.get<Supplier>(`/suppliers/${id}`).then((r) => r.data),
   create: (input: SupplierInput) => api.post<Supplier>('/suppliers', input).then((r) => r.data),
   update: (id: string, input: Partial<SupplierInput>) => api.patch<Supplier>(`/suppliers/${id}`, input).then((r) => r.data),

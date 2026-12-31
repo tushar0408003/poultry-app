@@ -263,7 +263,6 @@ export interface PeriodSummary {
 export interface CurrentOutstanding {
   amount: number;
   customers: number;
-  sales: number;
 }
 
 export interface SeriesPoint {
@@ -298,8 +297,6 @@ export interface DashboardSummary {
     totalReceived: number;
   };
   currentOutstanding: CurrentOutstanding;
-  week: PeriodSummary;
-  month: PeriodSummary;
   recentSales: Sale[];
   recentPayments: Payment[];
 }
