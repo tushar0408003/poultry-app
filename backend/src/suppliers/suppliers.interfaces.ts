@@ -12,7 +12,9 @@ export interface SupplierStatsResponse {
   paymentsCount: number;
   /** paidAtPurchase + payments */
   paid: number;
-  /** outstanding + purchases - paid: still owed to the supplier (negative = advance). */
+  /** Taken off by the supplier without money changing hands. */
+  deduction: number;
+  /** outstanding + purchases - paid - deduction: still owed to the supplier (negative = advance). */
   balance: number;
 }
 
@@ -55,9 +57,10 @@ export interface SupplierLedgerEntry {
   rate: number | null;
   debit: number;
   credit: number;
-  /** How the credit was paid: cash + online = credit. */
+  /** What the credit was: cash + online + deduction = credit. */
   cash: number;
   online: number;
+  deduction: number;
   /** Running balance after this line. */
   balance: number;
 }
@@ -68,6 +71,7 @@ export interface SupplierLedgerResponse {
   openingBalance: number;
   totalPurchases: number;
   totalPaid: number;
+  totalDeductions: number;
   closingBalance: number;
   /** Oldest first. */
   entries: SupplierLedgerEntry[];

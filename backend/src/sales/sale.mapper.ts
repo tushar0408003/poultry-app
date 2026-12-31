@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
 import { formatDateOnly } from '../common/dates';
-import { paymentStatus } from '../common/money';
+import { paiseToRupees, paymentStatus, rupeesToPaise } from '../common/money';
 import type { Sale } from './sale.schema';
 import type { CustomerRef, CustomerSummary, SaleResponse, SaleWithCustomer } from './sales.interfaces';
 
@@ -25,6 +25,7 @@ export function toSaleResponse(sale: Sale | SaleWithCustomer): SaleResponse {
     totalAmount: sale.totalAmount,
     cashReceived: sale.cashPaid,
     onlineReceived: sale.onlinePaid,
+    deduction: paiseToRupees(rupeesToPaise(sale.totalPaid) - rupeesToPaise(sale.cashPaid) - rupeesToPaise(sale.onlinePaid)),
     status: paymentStatus(sale.totalAmount, sale.totalPaid),
     notes: sale.notes ?? '',
   };

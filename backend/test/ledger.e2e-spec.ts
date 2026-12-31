@@ -229,6 +229,100 @@ describe('Supplier ledger (e2e)', () => {
       await del(`/suppliers/${supplier}`).expect(200);
     });
 
+    it('counts expenses by expense date; they can be edited and deleted', async () => {
+      const e = (await post('/expenses', { amount: 450.5, category: 'TRANSPORT', expenseDate: '2026-10-01', notes: 'Truck' }).expect(201)).body;
+      expect(e).toMatchObject({ amount: 450.5, category: 'TRANSPORT', expenseDate: '2026-10-01', notes: 'Truck' });
+      const week = (await get('/reports/weekly?date=2026-10-01').expect(200)).body;
+      expect(week.expenses).toEqual({ count: 1, totalAmount: 450.5 });
+      expect(week.series.points.find((x: { label: string }) => x.label === '2026-10-01').expenses).toBe(450.5);
+
+      await patch(`/expenses/${e.id}`, { amount: 500, expenseDate: '2026-10-02' }).expect(200);
+      expect((await get(`/expenses/${e.id}`).expect(200)).body).toMatchObject({ amount: 500, category: 'TRANSPORT', expenseDate: '2026-10-02', notes: 'Truck' });
+      expect((await get('/reports/daily?date=2026-10-01').expect(200)).body.expenses).toEqual({ count: 0, totalAmount: 0 });
+      expect((await get('/expenses?from=2026-10-02&to=2026-10-02').expect(200)).body).toHaveLength(1);
+      expect((await get('/expenses?from=2026-10-03&to=2026-10-04').expect(200)).body).toEqual([]);
+
+      await patch(`/expenses/${e.id}`, { expenseDate: '2999-01-01' }).expect(400);
+      await post('/expenses', { amount: 0, category: 'FEED' }).expect(400);
+      await post('/expenses', { amount: 10, category: 'FUEL' }).expect(400);
+      await get('/expenses?from=2026-10-03&to=2026-10-01').expect(400);
+      await del(`/expenses/${e.id}`).expect(200);
+      await get(`/expenses/${e.id}`).expect(404);
+    });
+
+    it('corrects a supplier payment, up to what was owed before it', async () => {
+      const s = (await post('/suppliers', { ownerName: 'Edit Farm', outstanding: 1000, rate: 100 }).expect(201)).body.id;
+      const other = (await post('/suppliers', { ownerName: 'Other Farm', outstanding: 0, rate: 100 }).expect(201)).body.id;
+      const sent = { amount: 400, paymentMode: 'ONLINE', paymentDate: '2026-10-01', transactionReference: 'UPI1', notes: 'keep' };
+      const p = (await post(`/suppliers/${s}/payments`, sent).expect(201)).body.id;
+      const url = `/suppliers/${s}/payments/${p}`;
+      const balance = async () => (await get(`/suppliers/${s}`)).body.stats.balance;
+
+      const fixed = (await patch(url, { amount: 1000, paymentMode: 'CASH', paymentDate: '2026-10-02' }).expect(200)).body;
+      expect(fixed).toMatchObject({ id: p, amount: 1000, paymentMode: 'CASH', paymentDate: '2026-10-02', transactionReference: '', notes: 'keep' });
+      expect(await balance()).toBe(0);
+      await patch(url, { amount: 1000.01, paymentMode: 'CASH' }).expect(400);
+      await patch(url, { amount: 1, paymentMode: 'CASH', paymentDate: '2999-01-01' }).expect(400);
+      await patch(`/suppliers/${other}/payments/${p}`, { amount: 1, paymentMode: 'CASH' }).expect(404);
+      expect(await balance()).toBe(0);
+
+      // Old dues reduced later leave an advance; the payment can still be corrected, but not raised.
+      await patch(`/suppliers/${s}`, { outstanding: 300 }).expect(200);
+      await patch(url, { amount: 900, paymentMode: 'CASH' }).expect(200);
+      expect(await balance()).toBe(-600);
+      await patch(url, { amount: 901, paymentMode: 'CASH' }).expect(400);
+      await del(`/suppliers/${s}`).expect(200);
+      await del(`/suppliers/${other}`).expect(200);
+    });
+
+    it('a customer deduction settles old dues and sales but is never money received', async () => {
+      const c = (await post('/customers', { ownerName: 'Deduct Shop', outstanding: 100 }).expect(201)).body.id;
+      const sale = (await post('/sales', { customerId: c, saleDate: '2026-10-10', weight: 10, totalAmount: 1000, cashReceived: 400 }).expect(201)).body.id;
+      const body = { customerId: c, amount: 250.5, paymentMode: 'DEDUCTION', paymentDate: '2026-10-12', transactionReference: 'Short weight' };
+      const d = (await post('/payments/allocate', body).expect(201)).body.payments[0].id;
+
+      expect((await get(`/customers/${c}`)).body.stats).toMatchObject({ offlinePayment: 400, deduction: 250.5, outstandingBalance: 449.5, lastPaymentDate: '2026-10-10' });
+      expect((await get(`/sales/${sale}`)).body).toMatchObject({ cashReceived: 400, onlineReceived: 0, deduction: 150.5, status: 'PARTIAL' });
+      const ledger = (await get(`/customers/${c}/ledger`)).body;
+      expect(ledger).toMatchObject({ totalSales: 1000, totalReceived: 400, totalDeductions: 250.5, closingBalance: 449.5 });
+      expect(ledger.entries[2]).toMatchObject({ description: 'Deduction (Short weight) for old dues + 1 sale', credit: 250.5, cash: 0, online: 0, deduction: 250.5 });
+
+      const day = (await get('/reports/daily?date=2026-10-12')).body;
+      expect(day.collections).toEqual({ count: 0, cash: 0, online: 0, total: 0 });
+      expect(day.deductions).toEqual({ customers: 250.5, suppliers: 0 });
+      expect(day.series.points[0].deductions).toEqual({ customers: 250.5, suppliers: 0 });
+      expect((await get(`/payments?customerId=${c}`)).body.total).toBe(1);
+      expect((await get(`/payments/customer/${c}`)).body.total).toBe(1);
+      expect((await get(`/payments?customerId=${c}&paymentMode=DEDUCTION`)).body.total).toBe(2); // old dues + the sale, one receipt
+      expect((await get('/dashboard/summary?date=2026-10-12')).body.recentPayments.every((p: { paymentMode: string }) => p.paymentMode !== 'DEDUCTION')).toBe(true);
+
+      const edited = (await patch(`/payments/${d}`, { amount: 700, paymentMode: 'DEDUCTION', paymentDate: '2026-10-12' }).expect(200)).body;
+      expect((await get(`/customers/${c}`)).body.stats).toMatchObject({ deduction: 700, outstandingBalance: 0 });
+      expect((await get(`/sales/${sale}`)).body.status).toBe('PAID');
+      await post('/payments/allocate', { ...body, amount: 1 }).expect(400);
+      await del(`/payments/${edited.id}`).expect(200);
+      expect((await get(`/customers/${c}`)).body.stats).toMatchObject({ deduction: 0, outstandingBalance: 700 });
+      await del(`/customers/${c}`).expect(200);
+    });
+
+    it('a supplier deduction lowers what is owed but is never money paid', async () => {
+      const s = (await post('/suppliers', { ownerName: 'Deduct Farm', outstanding: 1000, rate: 100 }).expect(201)).body.id;
+      const pay = (body: object) => post(`/suppliers/${s}/payments`, { paymentDate: '2026-10-12', ...body });
+      await pay({ amount: 300, paymentMode: 'CASH' }).expect(201);
+      const d = (await pay({ amount: 200, paymentMode: 'DEDUCTION', transactionReference: 'Dead birds' }).expect(201)).body;
+      expect(d).toMatchObject({ paymentMode: 'DEDUCTION', transactionReference: 'Dead birds' });
+      await pay({ amount: 501, paymentMode: 'DEDUCTION' }).expect(400);
+
+      expect((await get(`/suppliers/${s}`)).body.stats).toMatchObject({ payments: 300, paymentsCount: 1, paid: 300, deduction: 200, balance: 500 });
+      const ledger = (await get(`/suppliers/${s}/ledger`)).body;
+      expect(ledger).toMatchObject({ totalPaid: 300, totalDeductions: 200, closingBalance: 500 });
+      expect(ledger.entries.find((e: { id: string }) => e.id === d.id)).toMatchObject({ description: 'Deduction (Dead birds)', cash: 0, deduction: 200 });
+      const week = (await get('/reports/weekly?date=2026-10-12')).body;
+      expect(week.deductions).toEqual({ customers: 0, suppliers: 200 });
+      expect(week.series.points[0].deductions).toEqual({ customers: 0, suppliers: 200 });
+      await del(`/suppliers/${s}`).expect(200);
+    });
+
     it('dashboard summary for a date', async () => {
       const d = (await get('/dashboard/summary?date=2026-10-04').expect(200)).body;
       expect(d.day).toMatchObject({ totalSales: 0, cashReceived: 2000, totalReceived: 2000 });
@@ -516,6 +610,9 @@ describe('Supplier ledger (e2e)', () => {
       await twice('/payments/allocate', { customerId: c, amount: 300, ...pay });
       await twice('/purchases', { supplierId: farm, weight: 1 });
       await twice(`/suppliers/${farm}/payments`, { amount: 400, ...pay });
+      const spent = await twice('/expenses', { amount: 70, category: 'WAGES', expenseDate: '2026-10-21' });
+      expect((await get('/expenses?from=2026-10-21&to=2026-10-21')).body).toEqual([spent]);
+      await del(`/expenses/${spent.id}`).expect(200);
       // 500 + 1000 - 100 - 200 - 300, and 900 + 100 - 400
       expect((await get(`/customers/${c}`)).body.stats).toMatchObject({ salesCount: 1, outstandingBalance: 900 });
       expect((await get(`/suppliers/${farm}`)).body.stats).toMatchObject({ purchasesCount: 1, paymentsCount: 1, balance: 600 });

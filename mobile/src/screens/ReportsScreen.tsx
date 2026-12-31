@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../api/client';
@@ -7,7 +8,7 @@ import type { Report, ReportKind } from '../api/types';
 import { DateField } from '../components/DateField';
 import { Screen } from '../components/Screen';
 import { HeroStat, StatStrip } from '../components/StatCard';
-import { Card, ErrorState, Loading, Muted, Row, Segmented, SectionTitle } from '../components/ui';
+import { Button, Card, ErrorState, Loading, Muted, Row, Segmented, SectionTitle } from '../components/ui';
 import { colors, font, spacing } from '../theme';
 import { addDaysString, addMonthsString, formatDateShort, formatDayMonth, formatMonth } from '../utils/dates';
 import { formatINR, formatKg, paiseToINR } from '../utils/money';
@@ -82,14 +83,27 @@ export function ReportsScreen() {
 }
 
 function ReportBody({ report: r }: { report: Report }) {
+  const navigation = useNavigation();
   const previousLabel = r.kind === 'day' ? 'previous day' : r.kind === 'week' ? 'previous week' : r.kind === 'month' ? 'previous month' : 'previous period';
 
   // Money in paise and weight in grams, so the differences round once.
   const soldPaise = Math.round(r.sales.totalAmount * 100);
   const boughtPaise = Math.round(r.purchases.totalAmount * 100);
-  const profitPaise = soldPaise - boughtPaise;
+  const expensePaise = Math.round((r.expenses?.totalAmount ?? 0) * 100);
+  const givenPaise = Math.round((r.deductions?.customers ?? 0) * 100);
+  const savedPaise = Math.round((r.deductions?.suppliers ?? 0) * 100);
+  const profitPaise = soldPaise - boughtPaise - expensePaise - givenPaise + savedPaise;
+  const deductionRows = (
+    <>
+      {givenPaise > 0 && <Row label="− Deducted for customers" value={paiseToINR(givenPaise)} />}
+      {savedPaise > 0 && <Row label="+ Deducted from suppliers" value={paiseToINR(savedPaise)} />}
+    </>
+  );
   const shortGrams = Math.round(r.purchases.totalWeight * 1000) - Math.round(r.sales.totalWeight * 1000);
   const hasPurchases = r.purchases.count > 0;
+  // Weeks (or months) sold without a purchase entered count as pure profit in the total.
+  const daily = r.series.granularity === 'day';
+  const missingPurchases = hasPurchases && profitRows(r.series.points, daily).some((row) => row.soldPaise > 0 && row.boughtPaise === 0);
   const pct = r.comparison.totalCollected;
   const notes = [
     pct ? `${pct > 0 ? '▲' : '▼'} ${Math.abs(pct)}% vs ${previousLabel}` : null,
@@ -102,16 +116,45 @@ function ReportBody({ report: r }: { report: Report }) {
 
       {/* Profit needs a cost; without purchases it would just repeat the sales figure, so show sales instead. */}
       {hasPurchases ? (
-        <HeroStat label={profitPaise >= 0 ? 'Profit before expenses' : 'Loss before expenses'} value={paiseToINR(Math.abs(profitPaise))} color={profitPaise >= 0 ? colors.received : colors.due}>
+        <HeroStat label={`${profitPaise >= 0 ? 'Profit' : 'Loss'} ${expensePaise > 0 ? 'after' : 'before'} expenses`} value={paiseToINR(Math.abs(profitPaise))} color={profitPaise >= 0 ? colors.received : colors.due}>
           <View>
             <Row label="Sold" value={paiseToINR(soldPaise)} />
             <Row label="− Bought" value={paiseToINR(boughtPaise)} />
+            {expensePaise > 0 && <Row label="− Expenses" value={paiseToINR(expensePaise)} />}
+            {deductionRows}
           </View>
+          {missingPurchases && <Muted style={{ color: colors.partial }}>Some {daily ? 'weeks' : 'months'} have sales but no purchases entered, so the real profit may be lower.</Muted>}
         </HeroStat>
       ) : (
         <HeroStat label="Sold" value={paiseToINR(soldPaise)} color={colors.sales}>
+          {(givenPaise > 0 || savedPaise > 0) && <View>{deductionRows}</View>}
           <Muted>Add your purchases to see profit.</Muted>
         </HeroStat>
+      )}
+
+      {r.expenses && (
+        <>
+          <SectionTitle>Expenses</SectionTitle>
+          {r.expenses.count > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint="Shows each expense"
+              onPress={() => navigation.navigate('Expenses', { from: r.from, to: r.to })}
+              style={({ pressed }) => pressed && { opacity: 0.7 }}
+            >
+              <Card style={styles.expenses}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.profitLabel}>{paiseToINR(expensePaise)}</Text>
+                  <Text style={styles.profitSub}>
+                    {r.expenses.count} expense{r.expenses.count === 1 ? '' : 's'}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+              </Card>
+            </Pressable>
+          )}
+          <Button title="Add expense" variant="secondary" icon="add-circle-outline" onPress={() => navigation.navigate('ExpenseForm')} />
+        </>
       )}
 
       {hasPurchases && r.kind !== 'day' && <ProfitBreakdown report={r} />}
@@ -172,17 +215,27 @@ function ProfitBreakdown({ report: r }: { report: Report }) {
             <View style={{ flex: 1 }}>
               <Text style={styles.profitLabel}>{label(row)}</Text>
               <Text style={styles.profitSub}>
-                {[row.soldPaise > 0 && `Sold ${paiseToINR(row.soldPaise)}`, row.boughtPaise > 0 && `Bought ${paiseToINR(row.boughtPaise)}`].filter(Boolean).join('\n')}
+                {[
+                  row.soldPaise > 0 && `Sold ${paiseToINR(row.soldPaise)}`,
+                  row.boughtPaise > 0 ? `Bought ${paiseToINR(row.boughtPaise)}` : row.soldPaise > 0 && 'No purchases entered',
+                  row.expensePaise > 0 && `Expenses ${paiseToINR(row.expensePaise)}`,
+                  row.deductionPaise !== 0 && `Deductions ${row.deductionPaise < 0 ? '−' : '+'}${paiseToINR(Math.abs(row.deductionPaise))}`,
+                ]
+                  .filter(Boolean)
+                  .join('\n')}
               </Text>
             </View>
-            <Text style={[styles.profitValue, { color: row.profitPaise >= 0 ? colors.received : colors.due }]}>
-              {row.profitPaise < 0 ? '−' : ''}
-              {paiseToINR(Math.abs(row.profitPaise))}
-            </Text>
+            {/* Without a cost the "profit" would only repeat the sales figure. */}
+            {(row.boughtPaise > 0 || row.soldPaise === 0) && (
+              <Text style={[styles.profitValue, { color: row.profitPaise >= 0 ? colors.received : colors.due }]}>
+                {row.profitPaise < 0 ? '−' : ''}
+                {paiseToINR(Math.abs(row.profitPaise))}
+              </Text>
+            )}
           </View>
         ))}
       </Card>
-      {rows.some((row) => row.profitPaise < 0) && <Muted style={styles.note}>Stock bought but not sold yet shows as a loss.</Muted>}
+      {rows.some((row) => row.boughtPaise > 0 && row.profitPaise < 0) && <Muted style={styles.note}>Stock bought but not sold yet shows as a loss.</Muted>}
     </>
   );
 }
@@ -200,6 +253,7 @@ const styles = StyleSheet.create({
   stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   stepButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: colors.surface },
   note: { marginTop: spacing.sm },
+  expenses: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.md },
   profitCard: { padding: 0 },
   profitRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
   profitDivider: { borderBottomWidth: 1, borderBottomColor: colors.border },

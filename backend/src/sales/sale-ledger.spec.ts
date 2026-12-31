@@ -6,6 +6,10 @@ describe('computeTotals', () => {
     expect(computeTotals(30, 10, 20)).toEqual({ cashPaid: 0.1, onlinePaid: 0.2, totalPaid: 0.3, remaining: 0 });
   });
 
+  it('counts a deduction as settling the sale, not as money received', () => {
+    expect(computeTotals(100000, 50000, 0, 50000)).toEqual({ cashPaid: 500, onlinePaid: 0, totalPaid: 1000, remaining: 0 });
+  });
+
   it('returns the due amount in rupees', () => {
     expect(computeTotals(175000, 50000, 0)).toEqual({ cashPaid: 500, onlinePaid: 0, totalPaid: 500, remaining: 1250 });
   });

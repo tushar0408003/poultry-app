@@ -15,6 +15,9 @@ import { CustomersScreen } from '../screens/CustomersScreen';
 import { DashboardScreen } from '../screens/DashboardScreen';
 import { EditPaymentScreen } from '../screens/EditPaymentScreen';
 import { EditSaleScreen } from '../screens/EditSaleScreen';
+import { EditSupplierPaymentScreen } from '../screens/EditSupplierPaymentScreen';
+import { ExpenseFormScreen } from '../screens/ExpenseFormScreen';
+import { ExpensesScreen } from '../screens/ExpensesScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { ReportsScreen } from '../screens/ReportsScreen';
 import { SaleDetailScreen } from '../screens/SaleDetailScreen';
@@ -99,11 +102,14 @@ export function RootNavigator() {
             <Stack.Screen name="Payments" component={PaymentsScreen} options={{ title: 'Payments' }} />
             <Stack.Screen name="CustomerDetail" component={CustomerDetailScreen} options={{ title: 'Customer' }} />
             <Stack.Screen name="CustomerForm" component={CustomerFormScreen} options={{ title: 'Customer' }} />
-            <Stack.Screen name="CollectPayment" component={CollectPaymentScreen} options={{ title: 'Receive payment' }} />
+            <Stack.Screen name="CollectPayment" component={CollectPaymentScreen} options={({ route }) => ({ title: route.params.deduction ? 'Add deduction' : 'Receive payment' })} />
             <Stack.Screen name="SupplierForm" component={SupplierFormScreen} options={{ title: 'Supplier' }} />
             <Stack.Screen name="SupplierDetail" component={SupplierDetailScreen} options={{ title: 'Supplier' }} />
             <Stack.Screen name="PurchaseForm" component={PurchaseFormScreen} options={{ title: 'Purchase' }} />
-            <Stack.Screen name="PaySupplier" component={PaySupplierScreen} options={{ title: 'Pay supplier' }} />
+            <Stack.Screen name="PaySupplier" component={PaySupplierScreen} options={({ route }) => ({ title: route.params.deduction ? 'Add deduction' : 'Pay supplier' })} />
+            <Stack.Screen name="EditSupplierPayment" component={EditSupplierPaymentScreen} options={{ title: 'Edit payment' }} />
+            <Stack.Screen name="Expenses" component={ExpensesScreen} options={{ title: 'Expenses' }} />
+            <Stack.Screen name="ExpenseForm" component={ExpenseFormScreen} options={{ title: 'Expense' }} />
             <Stack.Screen name="SupplierLedger" component={SupplierLedgerScreen} options={{ title: 'Balance sheet' }} />
             <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={{ title: 'Change password' }} />
             <Stack.Screen name="CustomerLedger" component={CustomerLedgerScreen} options={{ title: 'Balance sheet' }} />

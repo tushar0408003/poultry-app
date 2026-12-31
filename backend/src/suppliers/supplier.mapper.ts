@@ -17,7 +17,8 @@ export function toSupplierStats(
   payments?: SupplierPaymentTotals,
 ): SupplierStatsResponse {
   const paidAtPurchasePaise = stats?.paidPaise ?? 0;
-  const laterPaise = payments?.totalPaise ?? 0;
+  const deductionPaise = payments?.deductionPaise ?? 0;
+  const laterPaise = (payments?.totalPaise ?? 0) - deductionPaise;
   return {
     purchasesCount: stats?.count ?? 0,
     weight: gramsToKg(stats?.weightGrams ?? 0),
@@ -26,6 +27,7 @@ export function toSupplierStats(
     payments: paiseToRupees(laterPaise),
     paymentsCount: payments?.count ?? 0,
     paid: paiseToRupees(paidAtPurchasePaise + laterPaise),
+    deduction: paiseToRupees(deductionPaise),
     balance: paiseToRupees(supplierBalancePaise(outstandingPaise, stats, payments)),
   };
 }

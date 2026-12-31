@@ -54,6 +54,15 @@ export class SuppliersController {
     return this.service.addPayment(id, dto, key);
   }
 
+  @Patch(':id/payments/:paymentId')
+  updatePayment(
+    @Param('id', ParseObjectIdPipe) id: Types.ObjectId,
+    @Param('paymentId', ParseObjectIdPipe) paymentId: Types.ObjectId,
+    @Body() dto: CreateSupplierPaymentDto,
+  ) {
+    return this.service.updatePayment(id, paymentId, dto);
+  }
+
   @Delete(':id/payments/:paymentId')
   removePayment(
     @Param('id', ParseObjectIdPipe) id: Types.ObjectId,

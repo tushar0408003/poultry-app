@@ -1,17 +1,16 @@
 import { useLayoutEffect, useState } from 'react';
-import { Ionicons } from '@expo/vector-icons';
-import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../api/client';
-import { useDeleteSupplierPayment, useSupplier, useSupplierPayments, useSupplierPurchases } from '../api/hooks';
+import { useSupplier, useSupplierPayments, useSupplierPurchases } from '../api/hooks';
 import type { Purchase, SupplierPayment } from '../api/types';
 import { Screen } from '../components/Screen';
-import { useToast } from '../components/Toast';
 import { HeroStat } from '../components/StatCard';
 import { Avatar, Button, Card, EmptyState, ErrorState, IconButton, Loading, Row, Segmented, SectionTitle } from '../components/ui';
 import type { RootScreenProps } from '../navigation/types';
 import { colors, font, spacing } from '../theme';
 import { formatDate } from '../utils/dates';
 import { formatINR, formatKg } from '../utils/money';
+import { modeName } from '../utils/receipts';
 import { usePullToRefresh } from '../utils/usePullToRefresh';
 
 /** Supplier profile: rate, totals, balance owed, and purchase / payment history. */
@@ -20,9 +19,7 @@ export function SupplierDetailScreen({ route, navigation }: RootScreenProps<'Sup
   const { data: supplier, isLoading, error, refetch } = useSupplier(id);
   const purchases = useSupplierPurchases(id);
   const payments = useSupplierPayments(id);
-  const deletePayment = useDeleteSupplierPayment(id);
-  const toast = useToast();
-  const [tab, setTab] = useState<'purchases' | 'payments'>('purchases');
+  const [tab, setTab] = useState<'purchases' | 'payments' | 'deductions'>('purchases');
   const pull = usePullToRefresh(() => Promise.all([refetch(), purchases.refetch(), payments.refetch()]));
 
   useLayoutEffect(() => {
@@ -54,24 +51,8 @@ export function SupplierDetailScreen({ route, navigation }: RootScreenProps<'Sup
 
   const s = supplier.stats;
   const purchaseItems = purchases.data?.pages.flatMap((p) => p.items) ?? [];
+  const rows = payments.data?.filter((p) => (p.paymentMode === 'DEDUCTION') === (tab === 'deductions')) ?? [];
   const advance = s.balance < 0;
-
-  const confirmDeletePayment = (p: SupplierPayment) =>
-    Alert.alert('Delete payment?', `${formatINR(p.amount)} paid on ${formatDate(p.paymentDate)} will be removed and added back to the balance.`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deletePayment.mutateAsync(p.id);
-            toast({ message: 'Payment deleted' });
-          } catch (e) {
-            Alert.alert('Could not delete', errorMessage(e));
-          }
-        },
-      },
-    ]);
 
   return (
     <Screen
@@ -88,6 +69,7 @@ export function SupplierDetailScreen({ route, navigation }: RootScreenProps<'Sup
           {supplier.outstanding > 0 && <Row label="Old dues" value={formatINR(supplier.outstanding)} />}
           <Row label={`+ Purchases · ${formatKg(s.weight)}`} value={formatINR(s.purchases)} />
           <Row label="− Paid" value={formatINR(s.paid)} color={colors.received} />
+          {s.deduction ? <Row label="− Deducted" value={formatINR(s.deduction)} color={colors.partial} /> : null}
         </View>
         <View style={styles.actions}>
           {s.balance > 0 && (
@@ -112,8 +94,18 @@ export function SupplierDetailScreen({ route, navigation }: RootScreenProps<'Sup
         options={[
           { value: 'purchases', label: `Purchases · ${s.purchasesCount}` },
           { value: 'payments', label: `Payments · ${s.paymentsCount}` },
+          { value: 'deductions', label: 'Deductions' },
         ]}
       />
+      {tab === 'deductions' && s.balance > 0 && (
+        <Button
+          title="Add deduction"
+          variant="secondary"
+          icon="remove-circle-outline"
+          onPress={() => navigation.navigate('PaySupplier', { supplierId: id, deduction: true })}
+          style={{ marginTop: spacing.md }}
+        />
+      )}
       <Card style={styles.list}>
         {tab === 'purchases' ? (
           purchases.isLoading ? (
@@ -131,10 +123,10 @@ export function SupplierDetailScreen({ route, navigation }: RootScreenProps<'Sup
           <ActivityIndicator style={{ margin: spacing.lg }} />
         ) : payments.error ? (
           <ErrorState message={errorMessage(payments.error)} onRetry={payments.refetch} />
-        ) : !payments.data?.length ? (
-          <EmptyState message={s.paidAtPurchase > 0 ? 'No separate payments yet. Amounts paid with purchases are in the Purchases list.' : 'No payments yet.'} />
+        ) : rows.length === 0 ? (
+          <EmptyState message={tab === 'deductions' ? 'No deductions yet.' : s.paidAtPurchase > 0 ? 'No separate payments yet. Amounts paid with purchases are in the Purchases list.' : 'No payments yet.'} />
         ) : (
-          payments.data.map((p, i, all) => <PaymentRow key={p.id} payment={p} last={i === all.length - 1} onPress={() => confirmDeletePayment(p)} />)
+          rows.map((p, i, all) => <PaymentRow key={p.id} payment={p} last={i === all.length - 1} onPress={() => navigation.navigate('EditSupplierPayment', { supplierId: id, id: p.id })} />)
         )}
       </Card>
       {tab === 'purchases' && purchases.hasNextPage && (
@@ -174,23 +166,21 @@ function PurchaseRow({ purchase: p, last, onPress }: { purchase: Purchase; last:
 
 function PaymentRow({ payment: p, last, onPress }: { payment: SupplierPayment; last: boolean; onPress: () => void }) {
   return (
-    // Tapping only offers to delete (there is no edit), so the row says so.
     <Pressable
       accessibilityRole="button"
-      accessibilityHint="Delete this payment"
+      accessibilityHint="Opens it to change or delete"
       style={({ pressed }) => [styles.row, last && styles.lastRow, pressed && { backgroundColor: colors.surface }]}
       onPress={onPress}
     >
       <View style={{ flex: 1 }}>
         <Text style={styles.rowTitle}>{formatDate(p.paymentDate)}</Text>
         <Text style={styles.muted}>
-          {p.paymentMode === 'CASH' ? 'Cash' : 'Online'}
+          {modeName(p.paymentMode)}
           {p.transactionReference ? ` · ${p.transactionReference}` : ''}
           {p.notes ? ` · ${p.notes}` : ''}
         </Text>
       </View>
-      <Text style={[styles.rowTitle, { color: colors.received }]}>{formatINR(p.amount)}</Text>
-      <Ionicons name="trash-outline" size={20} color={colors.textMuted} style={{ marginLeft: spacing.md }} />
+      <Text style={[styles.rowTitle, { color: p.paymentMode === 'DEDUCTION' ? colors.partial : colors.received }]}>{formatINR(p.amount)}</Text>
     </Pressable>
   );
 }

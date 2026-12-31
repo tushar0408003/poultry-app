@@ -146,7 +146,7 @@ export class SalesService {
       const weight = dto.weight ?? sale.weight;
       const totalAmount = dto.totalAmount ?? sale.totalAmount;
 
-      const replace = {
+      const replace: Partial<Record<PaymentMode, number>> = {
         [PaymentMode.CASH]: dto.cashReceived !== undefined ? toPaise(dto.cashReceived) : undefined,
         [PaymentMode.ONLINE]: dto.onlineReceived !== undefined ? toPaise(dto.onlineReceived) : undefined,
       };
@@ -177,7 +177,7 @@ export class SalesService {
       if (dateChanged) await this.payments.moveSaleEntryDate(id, saleDate, session);
 
       const updatedSale = { ...sale, customerId, saleDate };
-      for (const mode of [PaymentMode.CASH, PaymentMode.ONLINE]) {
+      for (const mode of [PaymentMode.CASH, PaymentMode.ONLINE] as const) {
         const amount = replace[mode];
         if (amount === undefined) continue;
         const old = existing.find((p) => p.source === PaymentSource.SALE_ENTRY && p.paymentMode === mode);

@@ -350,7 +350,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonText: { fontSize: font.body + 1, fontWeight: '600' },
+  buttonText: { flexShrink: 1, textAlign: 'center', fontSize: font.body + 1, fontWeight: '600' },
   iconButton: { padding: spacing.sm },
   field: { marginBottom: spacing.lg },
   label: { fontSize: font.label, fontWeight: '600', color: colors.text, marginBottom: spacing.xs + 2 },

@@ -10,7 +10,7 @@ export class PaymentFieldsDto {
   @IsRupees(0.01)
   amount: number;
 
-  @IsEnum(PaymentMode, { message: 'paymentMode must be CASH or ONLINE' })
+  @IsEnum(PaymentMode, { message: 'paymentMode must be CASH, ONLINE or DEDUCTION' })
   paymentMode: PaymentMode;
 
   /** Defaults to today (business timezone). */

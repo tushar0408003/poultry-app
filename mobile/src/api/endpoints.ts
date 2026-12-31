@@ -4,6 +4,8 @@ import type {
   CustomerInput,
   CustomerLedger,
   DashboardSummary,
+  Expense,
+  ExpenseInput,
   LoginResponse,
   Paginated,
   Payment,
@@ -61,6 +63,8 @@ export const suppliersApi = {
   payments: (id: string) => api.get<SupplierPayment[]>(`/suppliers/${id}/payments`).then((r) => r.data),
   addPayment: (id: string, input: SupplierPaymentInput, key: string) =>
     api.post<SupplierPayment>(`/suppliers/${id}/payments`, input, once(key)).then((r) => r.data),
+  updatePayment: (id: string, paymentId: string, input: SupplierPaymentInput) =>
+    api.patch<SupplierPayment>(`/suppliers/${id}/payments/${paymentId}`, input).then((r) => r.data),
   removePayment: (id: string, paymentId: string) =>
     api.delete<{ deleted: true }>(`/suppliers/${id}/payments/${paymentId}`).then((r) => r.data),
 };
@@ -98,6 +102,14 @@ export const paymentsApi = {
   /** One payment as entered: all its parts added together. */
   receipt: (id: string) => api.get<Payment>(`/payments/receipt/${id}`).then((r) => r.data),
   update: (id: string, input: PaymentInput) => api.patch<Payment>(`/payments/${id}`, input).then((r) => r.data),
+};
+
+export const expensesApi = {
+  list: (from: string, to: string) => api.get<Expense[]>('/expenses', { params: { from, to } }).then((r) => r.data),
+  get: (id: string) => api.get<Expense>(`/expenses/${id}`).then((r) => r.data),
+  create: (input: ExpenseInput, key: string) => api.post<Expense>('/expenses', input, once(key)).then((r) => r.data),
+  update: (id: string, input: ExpenseInput) => api.patch<Expense>(`/expenses/${id}`, input).then((r) => r.data),
+  remove: (id: string) => api.delete<{ deleted: true }>(`/expenses/${id}`).then((r) => r.data),
 };
 
 export const reportsApi = {

@@ -1,5 +1,7 @@
-import type { Payment } from '../api/types';
+import type { Payment, PaymentMode } from '../api/types';
 import { formatINR } from './money';
+
+export const modeName = (mode: PaymentMode) => ({ CASH: 'Cash', ONLINE: 'Online', DEDUCTION: 'Deduction' })[mode];
 
 /** A payment as the user entered it: its records added back together. */
 export type Receipt = Payment & {
@@ -55,7 +57,7 @@ export function mergeReceipts(payments: Payment[]): Receipt[] {
       ...(atSale && { source: atSale.source, saleId: atSale.saleId }),
       amount: paise / 100,
       covers: parts > 1 ? [oldDues ? 'old dues' : '', salesText].filter(Boolean).join(' + ') : null,
-      modeLabel: modes.size > 1 ? 'Cash + online' : first.paymentMode === 'ONLINE' ? 'Online' : 'Cash',
+      modeLabel: modes.size > 1 ? 'Cash + online' : modeName(first.paymentMode),
       split: modes.size > 1 ? `${formatINR((paise - onlinePaise) / 100)} cash + ${formatINR(onlinePaise / 100)} online` : null,
     };
   });

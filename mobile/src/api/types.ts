@@ -1,7 +1,8 @@
 /** Response/request shapes of the backend API (see docs/API.md). Money in rupees, weight in kg. */
 
 export type PaymentStatus = 'PAID' | 'PARTIAL' | 'UNPAID';
-export type PaymentMode = 'CASH' | 'ONLINE';
+/** DEDUCTION: taken off the balance without money changing hands. */
+export type PaymentMode = 'CASH' | 'ONLINE' | 'DEDUCTION';
 export type PaymentSource = 'SALE_ENTRY' | 'COLLECTION';
 
 export interface Paginated<T> {
@@ -25,6 +26,8 @@ export interface CustomerStats {
   total: number;
   onlinePayment: number;
   offlinePayment: number;
+  /** Missing from a server older than the app, like every other deduction field. */
+  deduction?: number;
   outstandingBalance: number;
   lastPaymentDate: string | null;
 }
@@ -55,7 +58,8 @@ export interface SupplierStats {
   paymentsCount: number;
   /** paidAtPurchase + payments */
   paid: number;
-  /** outstanding + purchases - paid: still owed to the supplier (negative = advance). */
+  deduction?: number;
+  /** outstanding + purchases - paid - deduction: still owed to the supplier (negative = advance). */
   balance: number;
 }
 
@@ -77,6 +81,19 @@ export interface SupplierPaymentInput {
   notes?: string;
 }
 
+export type ExpenseCategory = 'FEED' | 'TRANSPORT' | 'WAGES' | 'OTHER';
+
+export interface ExpenseInput {
+  amount: number;
+  category: ExpenseCategory;
+  expenseDate: string;
+  notes: string;
+}
+
+export interface Expense extends ExpenseInput {
+  id: string;
+}
+
 export interface SupplierLedgerEntry {
   id: string;
   type: 'OPENING' | 'PURCHASE' | 'PAYMENT';
@@ -91,6 +108,7 @@ export interface SupplierLedgerEntry {
   /** How the credit was paid; missing from a server older than the app. */
   cash?: number;
   online?: number;
+  deduction?: number;
   /** Running balance after this line. */
   balance: number;
 }
@@ -108,6 +126,7 @@ export interface CustomerLedgerEntry {
   /** How the credit was paid; missing from a server older than the app. */
   cash?: number;
   online?: number;
+  deduction?: number;
   /** Running balance after this line. */
   balance: number;
 }
@@ -118,6 +137,7 @@ export interface CustomerLedger {
   openingBalance: number;
   totalSales: number;
   totalReceived: number;
+  totalDeductions?: number;
   closingBalance: number;
   /** Oldest first. */
   entries: CustomerLedgerEntry[];
@@ -129,6 +149,7 @@ export interface SupplierLedger {
   openingBalance: number;
   totalPurchases: number;
   totalPaid: number;
+  totalDeductions?: number;
   closingBalance: number;
   /** Oldest first. */
   entries: SupplierLedgerEntry[];
@@ -210,6 +231,7 @@ export interface Sale {
   totalAmount: number;
   cashReceived: number;
   onlineReceived: number;
+  deduction?: number;
   status: PaymentStatus;
   notes: string;
 }
@@ -274,6 +296,10 @@ export interface PeriodSummary {
   collections: { count: number; cash: number; online: number; total: number };
   /** Purchases from suppliers by purchase date: the cost side of profit. */
   purchases: { count: number; totalWeight: number; totalAmount: number };
+  /** Running costs by expense date; missing from a server older than the app. */
+  expenses?: { count: number; totalAmount: number };
+  /** Taken off balances: `customers` lowers profit, `suppliers` raises it. */
+  deductions?: { customers: number; suppliers: number };
 }
 
 export interface CurrentOutstanding {
@@ -288,8 +314,11 @@ export interface SeriesPoint {
   cash: number;
   online: number;
   collected: number;
-  /** Purchase cost in this bucket; profit = sales - purchases. */
+  /** Purchase cost in this bucket. */
   purchases: number;
+  /** Running costs in this bucket; missing from a server older than the app. */
+  expenses?: number;
+  deductions?: { customers: number; suppliers: number };
 }
 
 export type ReportKind = 'day' | 'week' | 'month' | 'custom';

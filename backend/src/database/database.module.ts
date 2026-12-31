@@ -3,6 +3,8 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { BusinessClock } from '../common/business-clock.service';
 import { Customer, CustomerSchema } from '../customers/customer.schema';
 import { CustomersRepository } from '../customers/customers.repository';
+import { Expense, ExpenseSchema } from '../expenses/expense.schema';
+import { ExpensesRepository } from '../expenses/expenses.repository';
 import { Payment, PaymentSchema } from '../payments/payment.schema';
 import { PaymentsRepository } from '../payments/payments.repository';
 import { Purchase, PurchaseSchema } from '../purchases/purchase.schema';
@@ -23,7 +25,7 @@ import { TransactionService } from './transaction.service';
  * circular module imports (a sale creates payments; a payment updates a sale; a supplier's
  * totals come from purchases and a purchase needs its supplier).
  *
- * Collections: customers, sales, payments, suppliers, purchases, supplierPayments,
+ * Collections: customers, sales, payments, suppliers, purchases, supplierPayments, expenses,
  * savedRequests (+ users, registered by AuthModule). Nothing else.
  */
 @Global()
@@ -36,10 +38,12 @@ import { TransactionService } from './transaction.service';
       { name: Supplier.name, schema: SupplierSchema },
       { name: Purchase.name, schema: PurchaseSchema },
       { name: SupplierPayment.name, schema: SupplierPaymentSchema },
+      { name: Expense.name, schema: ExpenseSchema },
       { name: SavedRequest.name, schema: SavedRequestSchema },
     ]),
   ],
   providers: [
+    ExpensesRepository,
     CustomersRepository,
     SalesRepository,
     PaymentsRepository,
@@ -51,6 +55,7 @@ import { TransactionService } from './transaction.service';
     BusinessClock,
   ],
   exports: [
+    ExpensesRepository,
     CustomersRepository,
     SalesRepository,
     PaymentsRepository,

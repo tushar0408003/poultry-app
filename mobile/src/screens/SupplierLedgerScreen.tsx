@@ -1,16 +1,18 @@
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../api/client';
 import { useCustomerLedger, useSupplierLedger } from '../api/hooks';
 import type { SupplierLedgerEntry } from '../api/types';
 import { useListBottomPadding } from '../components/Screen';
 import { HeroStat } from '../components/StatCard';
-import { EmptyState, ErrorState, Loading, Row, SectionTitle } from '../components/ui';
+import { Button, EmptyState, ErrorState, Loading, Row, SectionTitle } from '../components/ui';
 import type { RootScreenProps } from '../navigation/types';
 import { colors, font, gutter, radius, spacing } from '../theme';
-import { formatDate } from '../utils/dates';
+import { balanceSheetHtml } from '../utils/balanceSheetHtml';
+import { formatDate, todayString } from '../utils/dates';
 import { formatINR, formatKg } from '../utils/money';
+import { sharePdf } from '../utils/sharePdf';
 import { usePullToRefresh } from '../utils/usePullToRefresh';
 
 type Entry = Omit<SupplierLedgerEntry, 'type' | 'rate'> & { rate?: number | null };
@@ -42,6 +44,7 @@ interface SheetData {
   openingBalance: number;
   added: number;
   paid: number;
+  totalDeductions?: number;
   closingBalance: number;
   entries: Entry[];
 }
@@ -83,11 +86,23 @@ function BalanceSheet({
   }, [navigation]);
   const pull = usePullToRefresh(refetch);
   const bottomPadding = useListBottomPadding();
+  const [sharing, setSharing] = useState(false);
 
   if (isLoading) return <Loading />;
   if (error || !data) return <ErrorState message={errorMessage(error)} onRetry={refetch} />;
 
   const hasEntries = !(data.entries.length <= 1 && data.openingBalance === 0);
+  const share = async () => {
+    setSharing(true);
+    try {
+      const html = balanceSheetHtml({ ...data, balanceLabel: l.balance(data.closingBalance), addedLabel: l.added, paidLabel: l.paid }, todayString());
+      await sharePdf(html, `Balance sheet - ${data.ownerName}`);
+    } catch (e) {
+      Alert.alert('Could not share', errorMessage(e));
+    } finally {
+      setSharing(false);
+    }
+  };
   // A FlatList, not Screen: the server sends the whole history, which can run to thousands of lines.
   return (
     <FlatList
@@ -109,8 +124,12 @@ function BalanceSheet({
               <Row label="Old dues" value={formatINR(data.openingBalance)} />
               <Row label={`+ ${l.added}`} value={formatINR(data.added)} />
               <Row label={`− ${l.paid}`} value={formatINR(data.paid)} color={colors.received} />
+              {data.totalDeductions ? <Row label="− Deducted" value={formatINR(data.totalDeductions)} color={colors.partial} /> : null}
             </View>
           </HeroStat>
+          {hasEntries && (
+            <Button title="Share as PDF" variant="secondary" icon="share-social-outline" onPress={share} loading={sharing} style={{ marginTop: spacing.md }} />
+          )}
           <SectionTitle>Every entry, oldest first</SectionTitle>
         </>
       }
@@ -126,13 +145,16 @@ function LedgerRow({ entry: e, first, last, paidLabel }: { entry: Entry; first: 
   const paid = e.debit === 0 && !!e.date;
   const opening = !e.date;
   const online = paid && !!e.online;
-  const tone = online ? { fg: colors.online, bg: colors.onlineBg } : paid ? { fg: colors.received, bg: colors.receivedBg } : opening ? { fg: colors.textMuted, bg: colors.surface } : { fg: colors.sales, bg: colors.salesBg };
+  const deduction = !!e.deduction;
+  const tone = online ? { fg: colors.online, bg: colors.onlineBg } : deduction ? { fg: colors.partial, bg: colors.partialBg } : paid ? { fg: colors.received, bg: colors.receivedBg } : opening ? { fg: colors.textMuted, bg: colors.surface } : { fg: colors.sales, bg: colors.salesBg };
   // Money paid with a sale / purchase, one line per way it came.
   const paidLines = [
     { label: `Cash ${paidLabel.toLowerCase()}`, amount: e.cash ?? 0, color: colors.received },
     { label: `Online ${paidLabel.toLowerCase()}`, amount: e.online ?? 0, color: colors.online },
     { label: paidLabel, amount: e.cash === undefined ? e.credit : 0, color: colors.received }, // server older than the app
   ].filter((p) => !paid && p.amount > 0);
+  // The lines below already say how it was paid, so "Sale (received cash)" is just "Sale".
+  const description = e.cash !== undefined && paidLines.length ? e.description.replace(/ \((received|paid) [^)]*\)$/, '') : e.description;
   const detail = [
     e.date ? formatDate(e.date) : null,
     e.weight != null ? `${formatKg(e.weight)}${e.rate != null ? ` × ${formatINR(e.rate)}/kg` : ''}` : null,
@@ -143,11 +165,11 @@ function LedgerRow({ entry: e, first, last, paidLabel }: { entry: Entry; first: 
     // Rows draw the card's border themselves, so the list can stay virtualized.
     <View style={[styles.row, first && styles.rowFirst, last && styles.rowLast]}>
       <View style={[styles.icon, { backgroundColor: tone.bg }]}>
-        <Ionicons name={online ? 'phone-portrait-outline' : paid ? 'cash-outline' : opening ? 'time-outline' : 'receipt-outline'} size={20} color={tone.fg} />
+        <Ionicons name={online ? 'phone-portrait-outline' : deduction ? 'remove-circle-outline' : paid ? 'cash-outline' : opening ? 'time-outline' : 'receipt-outline'} size={20} color={tone.fg} />
       </View>
       <View style={{ flex: 1 }}>
         <View style={styles.line}>
-          <Text style={styles.desc}>{e.description}</Text>
+          <Text style={styles.desc}>{description}</Text>
           <Text style={[styles.amount, { color: tone.fg }]}>{paid ? `− ${formatINR(e.credit)}` : `+ ${formatINR(e.debit)}`}</Text>
         </View>
         {detail ? <Text style={styles.sub}>{detail}</Text> : null}

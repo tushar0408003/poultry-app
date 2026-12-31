@@ -12,7 +12,7 @@ Every endpoint except `POST /auth/login` and `GET /health` needs `Authorization:
 `404` not found, `409` conflict (duplicate shop, customer has sales), `429` too many login attempts.
 
 ### Safe repeats
-`POST /sales`, `/payments`, `/payments/allocate`, `/purchases` and `/suppliers/:id/payments` accept an optional `Idempotency-Key` header
+`POST /sales`, `/payments`, `/payments/allocate`, `/purchases`, `/expenses` and `/suppliers/:id/payments` accept an optional `Idempotency-Key` header
 (any unique text, max 100 characters). Sending the same key and body again within 7 days returns the first result and records
 nothing; the same key with a different body is `409`.
 
@@ -114,6 +114,7 @@ Response (also returned by GET/PATCH `/sales/:id`):
 | GET / PATCH / DELETE | `/suppliers/:id` | DELETE also removes the supplier's purchases and payments |
 | GET | `/suppliers/:id/ledger` | Balance sheet: opening dues, purchases and payments (oldest first) with running balance |
 | GET / POST | `/suppliers/:id/payments` | POST `{ amount, paymentMode: CASH\|ONLINE, paymentDate?, transactionReference?, notes? }`; cannot exceed the balance |
+| PATCH | `/suppliers/:id/payments/:paymentId` | Same body as POST; replaces the payment. Cannot exceed the balance from before it |
 | DELETE | `/suppliers/:id/payments/:paymentId` | |
 
 ## Purchases
@@ -122,6 +123,21 @@ Response (also returned by GET/PATCH `/sales/:id`):
 | POST | `/purchases` | `{ supplierId, weight, rate?, purchaseDate?, cashPaid?, onlinePaid?, notes? }`; `rate` defaults to the supplier's rate and is stored on the purchase |
 | GET | `/purchases?supplierId=&page=&limit=` | Paginated, newest first |
 | GET / PATCH / DELETE | `/purchases/:id` | |
+
+## Expenses
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/expenses` | `{ amount, category: FEED\|TRANSPORT\|WAGES\|OTHER, expenseDate?, notes? }` |
+| GET | `/expenses?from=&to=` | Every expense in the inclusive range, newest first |
+| GET / PATCH / DELETE | `/expenses/:id` | |
+
+Reports carry `expenses: { count, totalAmount }` and `expenses` per series point; profit = sales − purchases − expenses.
+
+## Deductions
+Money taken off a balance without changing hands (discount, short weight). Recorded like a payment with `paymentMode: "DEDUCTION"`
+on `POST /payments/allocate` or `POST /suppliers/:id/payments`; `transactionReference` holds the reason. It lowers the balance but is left out of every
+received / paid figure and of payment lists; `GET /payments?customerId=&paymentMode=DEDUCTION` lists them.
+Reports carry `deductions: { customers, suppliers }`; profit = sales − purchases − expenses − customers + suppliers.
 
 Deleting a customer (`DELETE /customers/:id`) also removes their sales and payments.
 

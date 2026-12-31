@@ -319,7 +319,8 @@ export class PaymentsService {
   async list(query: ListPaymentsQueryDto): Promise<Paginated<PaymentResponse> & { dayTotals: PaymentDayTotal[] }> {
     const filter: QueryFilter<Payment> = {};
     if (query.customerId) filter.customerId = new Types.ObjectId(query.customerId);
-    if (query.paymentMode) filter.paymentMode = query.paymentMode;
+    // The list is money received; deductions are listed only when asked for.
+    filter.paymentMode = query.paymentMode ?? { $ne: PaymentMode.DEDUCTION };
     if (query.search?.trim()) {
       // Same as the sales search: customer name/phone, or the payment's amount.
       // shortcut: matches each stored part, so a lump sum split across sales is found by its parts' amounts, not its total.
@@ -354,7 +355,7 @@ export class PaymentsService {
 
   async listByCustomer(customerId: Types.ObjectId, page: PaginationQueryDto): Promise<Paginated<PaymentResponse>> {
     if (!(await this.customers.findById(customerId))) throw new NotFoundException('Customer not found');
-    const [items, total] = await this.payments.list({ customerId }, page.page, page.limit);
+    const [items, total] = await this.payments.list({ customerId, paymentMode: { $ne: PaymentMode.DEDUCTION } }, page.page, page.limit);
     return paginated(items.map(toPaymentResponse), total, page.page, page.limit);
   }
 

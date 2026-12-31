@@ -12,7 +12,7 @@ import { CustomersRepository } from './customers.repository';
 import { CreateCustomerDto, UpdateCustomerDto } from './dto/customer.dto';
 import type { CustomerLedgerEntry, CustomerLedgerResponse, CustomerResponse } from './customers.interfaces';
 
-const MODE_LABEL: Record<PaymentMode, string> = { [PaymentMode.CASH]: 'Cash', [PaymentMode.ONLINE]: 'Online' };
+const MODE_LABEL: Record<PaymentMode, string> = { [PaymentMode.CASH]: 'Cash', [PaymentMode.ONLINE]: 'Online', [PaymentMode.DEDUCTION]: 'Deduction' };
 
 @Injectable()
 export class CustomersService {
@@ -135,7 +135,7 @@ export class CustomersService {
       later.push({ id: key, first: r.first, paise: r.paise, covers });
     }
 
-    type Line = Omit<CustomerLedgerEntry, 'balance' | 'debit' | 'credit' | 'cash' | 'online'> & { at: Date; order: number; debitPaise: number; creditPaise: number; onlinePaise: number };
+    type Line = Omit<CustomerLedgerEntry, 'balance' | 'debit' | 'credit' | 'cash' | 'online' | 'deduction'> & { at: Date; order: number; debitPaise: number; creditPaise: number; onlinePaise: number; deductionPaise: number };
     const lines: Line[] = [
       ...sales.map((s) => {
         const paid = paidWithSale.get(s._id.toString());
@@ -151,6 +151,7 @@ export class CustomersService {
           debitPaise: rupeesToPaise(s.totalAmount),
           creditPaise: paid?.paise ?? 0,
           onlinePaise: paid?.onlinePaise ?? 0,
+          deductionPaise: 0, // a deduction is always its own line
         };
       }),
       ...later.map(({ id, first: p, paise, covers }) => ({
@@ -158,7 +159,7 @@ export class CustomersService {
         type: 'PAYMENT' as const,
         date: formatDateOnly(p.paymentDate),
         description:
-          `Payment, ${MODE_LABEL[p.paymentMode]}${p.transactionReference ? ` (${p.transactionReference})` : ''}` +
+          `${p.paymentMode === PaymentMode.DEDUCTION ? '' : 'Payment, '}${MODE_LABEL[p.paymentMode]}${p.transactionReference ? ` (${p.transactionReference})` : ''}` +
           (covers ? ` for ${covers}` : ''),
         weight: null,
         at: p.paymentDate,
@@ -166,6 +167,7 @@ export class CustomersService {
         debitPaise: 0,
         creditPaise: paise,
         onlinePaise: p.paymentMode === PaymentMode.ONLINE ? paise : 0,
+        deductionPaise: p.paymentMode === PaymentMode.DEDUCTION ? paise : 0,
       })),
     ];
     lines.sort((a, b) => a.at.getTime() - b.at.getTime() || a.order - b.order);
@@ -174,6 +176,7 @@ export class CustomersService {
     let balancePaise = openingPaise;
     let salesPaise = 0;
     let receivedPaise = 0;
+    let deductionsPaise = 0;
     const entries: CustomerLedgerEntry[] = [
       {
         id: 'opening',
@@ -185,14 +188,16 @@ export class CustomersService {
         credit: 0,
         cash: 0,
         online: 0,
+        deduction: 0,
         balance: paiseToRupees(openingPaise),
       },
     ];
-    for (const { at: _at, order: _order, debitPaise, creditPaise, onlinePaise, ...line } of lines) {
+    for (const { at: _at, order: _order, debitPaise, creditPaise, onlinePaise, deductionPaise, ...line } of lines) {
       balancePaise += debitPaise - creditPaise;
       salesPaise += debitPaise;
-      receivedPaise += creditPaise;
-      entries.push({ ...line, debit: paiseToRupees(debitPaise), credit: paiseToRupees(creditPaise), cash: paiseToRupees(creditPaise - onlinePaise), online: paiseToRupees(onlinePaise), balance: paiseToRupees(balancePaise) });
+      receivedPaise += creditPaise - deductionPaise;
+      deductionsPaise += deductionPaise;
+      entries.push({ ...line, debit: paiseToRupees(debitPaise), credit: paiseToRupees(creditPaise), cash: paiseToRupees(creditPaise - onlinePaise - deductionPaise), online: paiseToRupees(onlinePaise), deduction: paiseToRupees(deductionPaise), balance: paiseToRupees(balancePaise) });
     }
 
     return {
@@ -201,6 +206,7 @@ export class CustomersService {
       openingBalance: paiseToRupees(openingPaise),
       totalSales: paiseToRupees(salesPaise),
       totalReceived: paiseToRupees(receivedPaise),
+      totalDeductions: paiseToRupees(deductionsPaise),
       closingBalance: paiseToRupees(balancePaise),
       entries,
     };

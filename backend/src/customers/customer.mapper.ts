@@ -14,6 +14,9 @@ export function toCustomerStats(
   // Sale caches cover sale payments; `payments` adds the ones against outstanding.
   const onlinePaise = (stats?.onlinePaidPaise ?? 0) + (payments?.onlinePaise ?? 0);
   const offlinePaise = (stats?.cashPaidPaise ?? 0) + (payments?.cashPaise ?? 0);
+  // What settled the sales beyond cash and online, plus deductions from old dues.
+  const deductionPaise =
+    (stats ? stats.totalPaid - stats.cashPaidPaise - stats.onlinePaidPaise : 0) + (payments?.deductionPaise ?? 0);
   return {
     salesCount: stats?.count ?? 0,
     weight: stats?.weight ?? 0,
@@ -21,7 +24,8 @@ export function toCustomerStats(
     total: paiseToRupees(totalPaise),
     onlinePayment: paiseToRupees(onlinePaise),
     offlinePayment: paiseToRupees(offlinePaise),
-    outstandingBalance: paiseToRupees(totalPaise - onlinePaise - offlinePaise),
+    deduction: paiseToRupees(deductionPaise),
+    outstandingBalance: paiseToRupees(totalPaise - onlinePaise - offlinePaise - deductionPaise),
     lastPaymentDate: payments?.lastPaymentDate ? formatDateOnly(payments.lastPaymentDate) : null,
   };
 }
@@ -33,7 +37,7 @@ export function toCustomerStats(
 export function oldDuesLeftPaise(outstandingPaise: number, stats?: CustomerSalesStats, payments?: CustomerPaymentStats): number {
   // A sale's remaining never goes below 0, so paid - (amount - remaining) is what was paid above its amount.
   const paidAboveSales = (stats?.totalPaid ?? 0) - ((stats?.totalAmount ?? 0) - (stats?.remaining ?? 0));
-  return outstandingPaise - (payments ? payments.cashPaise + payments.onlinePaise : 0) - paidAboveSales;
+  return outstandingPaise - (payments ? payments.cashPaise + payments.onlinePaise + payments.deductionPaise : 0) - paidAboveSales;
 }
 
 export function toCustomerResponse(

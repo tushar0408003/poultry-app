@@ -20,13 +20,16 @@ export type RootStackParamList = {
   Payments: undefined;
   CustomerDetail: { id: string };
   CustomerForm: { id?: string };
-  CollectPayment: { customerId: string };
+  CollectPayment: { customerId: string; deduction?: boolean };
   CustomerLedger: { customerId: string };
   SupplierForm: { id?: string };
   SupplierDetail: { id: string };
   PurchaseForm: { supplierId: string; id?: string };
-  PaySupplier: { supplierId: string };
+  PaySupplier: { supplierId: string; deduction?: boolean };
+  EditSupplierPayment: { supplierId: string; id: string };
   SupplierLedger: { supplierId: string };
+  Expenses: { from: string; to: string };
+  ExpenseForm: { id?: string } | undefined;
   ChangePassword: undefined;
 };
 

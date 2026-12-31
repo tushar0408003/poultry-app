@@ -9,7 +9,7 @@ export class CreateSupplierPaymentDto {
   @IsRupees(0.01)
   amount: number;
 
-  @IsEnum(PaymentMode, { message: 'Payment mode must be CASH or ONLINE' })
+  @IsEnum(PaymentMode, { message: 'Payment mode must be CASH, ONLINE or DEDUCTION' })
   paymentMode: PaymentMode;
 
   /** Defaults to today (business timezone). */

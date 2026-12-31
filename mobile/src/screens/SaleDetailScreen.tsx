@@ -10,7 +10,7 @@ import { Avatar, Button, Card, Divider, ErrorState, IconButton, Loading, Row, Se
 import type { RootScreenProps } from '../navigation/types';
 import { colors, font, radius, spacing } from '../theme';
 import { formatDate, formatDateShort } from '../utils/dates';
-import { formatINR, formatKg, paiseToINR, saleDuePaise, salePaidPaise } from '../utils/money';
+import { formatINR, formatKg, paiseToINR, saleDeductionPaise, saleDuePaise, salePaidPaise } from '../utils/money';
 import { usePullToRefresh } from '../utils/usePullToRefresh';
 import { useToast } from '../components/Toast';
 
@@ -32,6 +32,7 @@ export function SaleDetailScreen({ route, navigation }: RootScreenProps<'SaleDet
   if (error || !sale) return <ErrorState message={errorMessage(error)} onRetry={refetch} />;
 
   const paid = salePaidPaise(sale);
+  const deducted = saleDeductionPaise(sale);
   const due = saleDuePaise(sale);
   const totalPaise = Math.round(sale.totalAmount * 100);
   const paidShare = totalPaise > 0 ? Math.min(100, Math.max(0, (paid / totalPaise) * 100)) : 0;
@@ -80,7 +81,7 @@ export function SaleDetailScreen({ route, navigation }: RootScreenProps<'SaleDet
       </Pressable>
 
       <HeroStat
-        label={due > 0 ? 'Still due' : 'Fully paid'}
+        label={due > 0 ? 'Still due' : deducted > 0 ? 'Settled' : 'Fully paid'}
         value={paiseToINR(due > 0 ? due : totalPaise)}
         color={due > 0 ? colors.due : colors.received}
       >
@@ -98,6 +99,7 @@ export function SaleDetailScreen({ route, navigation }: RootScreenProps<'SaleDet
         {paid > totalPaise && <Text style={styles.barText}>{paiseToINR(paid)} received, {paiseToINR(paid - totalPaise)} more than this sale</Text>}
         <View>
           <Divider />
+          {deducted > 0 && <Row label="Deducted" value={paiseToINR(deducted)} color={colors.partial} />}
           <Row label="Weight" value={formatKg(sale.weight)} />
           {perKg && <Row label="Rate" value={`≈ ${perKg} / kg`} />}
           {sale.notes ? <Text style={styles.notes}>{sale.notes}</Text> : null}

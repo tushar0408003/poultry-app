@@ -20,7 +20,7 @@ import type {
 } from './suppliers.interfaces';
 import { SuppliersRepository } from './suppliers.repository';
 
-const MODE_LABEL: Record<PaymentMode, string> = { [PaymentMode.CASH]: 'Cash', [PaymentMode.ONLINE]: 'Online' };
+const MODE_LABEL: Record<PaymentMode, string> = { [PaymentMode.CASH]: 'Cash', [PaymentMode.ONLINE]: 'Online', [PaymentMode.DEDUCTION]: 'Deduction' };
 
 @Injectable()
 export class SuppliersService {
@@ -146,13 +146,49 @@ export class SuppliersService {
           paymentDate,
           amountPaise,
           paymentMode: dto.paymentMode,
-          transactionReference: dto.paymentMode === PaymentMode.ONLINE ? (dto.transactionReference ?? '') : '',
+          transactionReference: dto.paymentMode === PaymentMode.CASH ? '' : (dto.transactionReference ?? ''),
           notes: dto.notes ?? '',
         },
         session,
       );
     });
     return toSupplierPaymentResponse(payment);
+  }
+
+  /** Replaces a payment with the corrected one. The balance it is checked against is the one from before this payment. */
+  async updatePayment(supplierId: Types.ObjectId, paymentId: Types.ObjectId, dto: CreateSupplierPaymentDto): Promise<SupplierPaymentResponse> {
+    const paymentDate = dto.paymentDate ? parseDateOnly(dto.paymentDate) : undefined;
+    if (paymentDate && this.clock.isFuture(paymentDate)) throw new BadRequestException('Payment date cannot be in the future');
+    const amountPaise = rupeesToPaise(dto.amount);
+
+    const updated = await this.tx.run(async (session) => {
+      const payment = await this.payments.findById(paymentId, session);
+      if (!payment || !payment.supplierId.equals(supplierId)) throw new NotFoundException('Payment not found');
+      const supplier = await this.suppliers.findById(supplierId, session);
+      if (!supplier) throw new NotFoundException('Supplier not found');
+      const [stats] = await this.purchases.supplierStats([supplierId], session);
+      const [paid] = await this.payments.totals([supplierId], session);
+      const owedPaise = supplierBalancePaise(supplier.outstandingPaise ?? 0, stats, paid) + payment.amountPaise;
+      // Not raising the amount is always fine, even when a purchase was reduced later and the balance is an advance.
+      if (amountPaise > owedPaise && amountPaise > payment.amountPaise) {
+        throw new BadRequestException(
+          `Amount (${formatInr(amountPaise)}) cannot be more than the balance to pay (${formatInr(Math.max(owedPaise, 0))})`,
+        );
+      }
+      return this.payments.updateById(
+        paymentId,
+        {
+          paymentDate: paymentDate ?? payment.paymentDate,
+          amountPaise,
+          paymentMode: dto.paymentMode,
+          transactionReference: dto.paymentMode === PaymentMode.CASH ? '' : (dto.transactionReference ?? ''),
+          notes: dto.notes ?? payment.notes, // the app has no box for it, so leaving it out must not wipe it
+        },
+        session,
+      );
+    });
+    if (!updated) throw new NotFoundException('Payment not found');
+    return toSupplierPaymentResponse(updated);
   }
 
   async removePayment(supplierId: Types.ObjectId, paymentId: Types.ObjectId): Promise<{ deleted: true }> {
@@ -176,7 +212,7 @@ export class SuppliersService {
       this.payments.findBySupplier(supplierId),
     ]);
 
-    type Line = Omit<SupplierLedgerEntry, 'balance' | 'debit' | 'credit' | 'cash' | 'online'> & { at: Date; order: number; debitPaise: number; creditPaise: number; onlinePaise: number };
+    type Line = Omit<SupplierLedgerEntry, 'balance' | 'debit' | 'credit' | 'cash' | 'online' | 'deduction'> & { at: Date; order: number; debitPaise: number; creditPaise: number; onlinePaise: number; deductionPaise: number };
     const lines: Line[] = [
       ...purchases.map((p) => {
         const paid = p.cashPaidPaise + p.onlinePaidPaise;
@@ -193,13 +229,14 @@ export class SuppliersService {
           debitPaise: p.totalPaise,
           creditPaise: paid,
           onlinePaise: p.onlinePaidPaise,
+          deductionPaise: 0, // a deduction is always its own line
         };
       }),
       ...payments.map((p) => ({
         id: p._id.toString(),
         type: 'PAYMENT' as const,
         date: formatDateOnly(p.paymentDate),
-        description: `Payment, ${MODE_LABEL[p.paymentMode]}${p.transactionReference ? ` (${p.transactionReference})` : ''}`,
+        description: `${p.paymentMode === PaymentMode.DEDUCTION ? '' : 'Payment, '}${MODE_LABEL[p.paymentMode]}${p.transactionReference ? ` (${p.transactionReference})` : ''}`,
         weight: null,
         rate: null,
         at: p.paymentDate,
@@ -207,6 +244,7 @@ export class SuppliersService {
         debitPaise: 0,
         creditPaise: p.amountPaise,
         onlinePaise: p.paymentMode === PaymentMode.ONLINE ? p.amountPaise : 0,
+        deductionPaise: p.paymentMode === PaymentMode.DEDUCTION ? p.amountPaise : 0,
       })),
     ];
     lines.sort((a, b) => a.at.getTime() - b.at.getTime() || a.order - b.order);
@@ -215,6 +253,7 @@ export class SuppliersService {
     let balancePaise = openingPaise;
     let purchasesPaise = 0;
     let paidPaise = 0;
+    let deductionsPaise = 0;
     const entries: SupplierLedgerEntry[] = [
       {
         id: 'opening',
@@ -227,14 +266,16 @@ export class SuppliersService {
         credit: 0,
         cash: 0,
         online: 0,
+        deduction: 0,
         balance: paiseToRupees(openingPaise),
       },
     ];
-    for (const { at: _at, order: _order, debitPaise, creditPaise, onlinePaise, ...line } of lines) {
+    for (const { at: _at, order: _order, debitPaise, creditPaise, onlinePaise, deductionPaise, ...line } of lines) {
       balancePaise += debitPaise - creditPaise;
       purchasesPaise += debitPaise;
-      paidPaise += creditPaise;
-      entries.push({ ...line, debit: paiseToRupees(debitPaise), credit: paiseToRupees(creditPaise), cash: paiseToRupees(creditPaise - onlinePaise), online: paiseToRupees(onlinePaise), balance: paiseToRupees(balancePaise) });
+      paidPaise += creditPaise - deductionPaise;
+      deductionsPaise += deductionPaise;
+      entries.push({ ...line, debit: paiseToRupees(debitPaise), credit: paiseToRupees(creditPaise), cash: paiseToRupees(creditPaise - onlinePaise - deductionPaise), online: paiseToRupees(onlinePaise), deduction: paiseToRupees(deductionPaise), balance: paiseToRupees(balancePaise) });
     }
 
     return {
@@ -243,6 +284,7 @@ export class SuppliersService {
       openingBalance: paiseToRupees(openingPaise),
       totalPurchases: paiseToRupees(purchasesPaise),
       totalPaid: paiseToRupees(paidPaise),
+      totalDeductions: paiseToRupees(deductionsPaise),
       closingBalance: paiseToRupees(balancePaise),
       entries,
     };

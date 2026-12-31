@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../api/client';
-import { useCustomer, useCustomerPayments, useSalesInfinite } from '../api/hooks';
+import { useAllPayments, useCustomer, useCustomerPayments, useSalesInfinite } from '../api/hooks';
 import { PaymentRow, SaleRow } from '../components/ledger';
 import { Screen } from '../components/Screen';
 import { HeroStat } from '../components/StatCard';
@@ -20,8 +20,9 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
   const { data: customer, isLoading, error, refetch } = useCustomer(id);
   const sales = useSalesInfinite({ customerId: id });
   const payments = useCustomerPayments(id);
-  const [tab, setTab] = useState<'sales' | 'payments'>('sales');
-  const pull = usePullToRefresh(() => Promise.all([refetch(), sales.refetch(), payments.refetch()]));
+  const deductions = useAllPayments({ customerId: id, paymentMode: 'DEDUCTION' });
+  const [tab, setTab] = useState<'sales' | 'payments' | 'deductions'>('sales');
+  const pull = usePullToRefresh(() => Promise.all([refetch(), sales.refetch(), payments.refetch(), deductions.refetch()]));
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -53,7 +54,9 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
   const s = customer.stats;
   const saleItems = sales.data?.pages.flatMap((p) => p.items) ?? [];
   const paymentItems = mergeReceipts(payments.data?.pages.flatMap((p) => p.items) ?? []);
-  const active = tab === 'sales' ? sales : payments;
+  const deductionItems = mergeReceipts(deductions.data?.pages.flatMap((p) => p.items) ?? []);
+  const active = { sales, payments, deductions }[tab];
+  const rows = tab === 'deductions' ? deductionItems : paymentItems;
 
   return (
     <Screen
@@ -70,6 +73,7 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
           {customer.outstanding > 0 && <Row label="Old dues" value={formatINR(customer.outstanding)} />}
           <Row label={`+ Sales · ${formatKg(s.weight)}`} value={formatINR(s.sales)} />
           <Row label="− Received" value={formatINR(s.onlinePayment + s.offlinePayment)} color={colors.received} />
+          {s.deduction ? <Row label="− Deducted" value={formatINR(s.deduction)} color={colors.partial} /> : null}
         </View>
         <View style={styles.actions}>
           {s.outstandingBalance > 0 && (
@@ -109,8 +113,18 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
         options={[
           { value: 'sales', label: `Sales · ${s.salesCount}` },
           { value: 'payments', label: payments.data ? `Payments · ${paymentItems.length}${payments.hasNextPage ? '+' : ''}` : 'Payments' },
+          { value: 'deductions', label: 'Deductions' },
         ]}
       />
+      {tab === 'deductions' && s.outstandingBalance > 0 && (
+        <Button
+          title="Add deduction"
+          variant="secondary"
+          icon="remove-circle-outline"
+          onPress={() => navigation.navigate('CollectPayment', { customerId: id, deduction: true })}
+          style={{ marginTop: spacing.md }}
+        />
+      )}
       <Card style={styles.list}>
         {active.isLoading ? (
           <ActivityIndicator style={{ margin: spacing.lg }} />
@@ -130,15 +144,15 @@ export function CustomerDetailScreen({ route, navigation }: RootScreenProps<'Cus
               />
             ))
           )
-        ) : paymentItems.length === 0 ? (
-          <EmptyState message="No payments yet." />
+        ) : rows.length === 0 ? (
+          <EmptyState message={tab === 'deductions' ? 'No deductions yet.' : 'No payments yet.'} />
         ) : (
           <View style={{ paddingHorizontal: spacing.lg }}>
-            {paymentItems.map((p, i) => (
+            {rows.map((p, i) => (
               <PaymentRow
                 key={p.id}
                 payment={p}
-                last={i === paymentItems.length - 1}
+                last={i === rows.length - 1}
                 onPress={() =>
                   p.source === 'SALE_ENTRY' && p.saleId
                     ? navigation.navigate('EditSale', { id: p.saleId })

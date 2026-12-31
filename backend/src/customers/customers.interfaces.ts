@@ -6,7 +6,9 @@ export interface CustomerStatsResponse {
   total: number;
   onlinePayment: number;
   offlinePayment: number;
-  /** total - (onlinePayment + offlinePayment) */
+  /** Taken off without money changing hands. */
+  deduction: number;
+  /** total - (onlinePayment + offlinePayment + deduction) */
   outstandingBalance: number
   lastPaymentDate: string | null;
 }
@@ -34,9 +36,10 @@ export interface CustomerLedgerEntry {
   weight: number | null;
   debit: number;
   credit: number;
-  /** How the credit was paid: cash + online = credit. */
+  /** What the credit was: cash + online + deduction = credit. */
   cash: number;
   online: number;
+  deduction: number;
   /** Running balance after this line. */
   balance: number;
 }
@@ -47,6 +50,7 @@ export interface CustomerLedgerResponse {
   openingBalance: number;
   totalSales: number;
   totalReceived: number;
+  totalDeductions: number;
   closingBalance: number;
   /** Oldest first. */
   entries: CustomerLedgerEntry[];

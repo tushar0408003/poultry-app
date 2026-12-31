@@ -1,5 +1,14 @@
 import type { PeriodKind } from '../common/dates';
 
+/**
+ * Taken off balances without money changing hands, by date: `customers` was given up, `suppliers` was saved.
+ * profit = sales - purchases - expenses - deductions.customers + deductions.suppliers
+ */
+export interface Deductions {
+  customers: number;
+  suppliers: number;
+}
+
 export interface PeriodSummary {
   from: string;
   to: string;
@@ -26,6 +35,9 @@ export interface PeriodSummary {
     totalWeight: number;
     totalAmount: number;
   };
+  /** Running costs whose EXPENSE DATE falls in the period. */
+  expenses: { count: number; totalAmount: number };
+  deductions: Deductions;
 }
 
 export interface CurrentOutstanding {
@@ -41,8 +53,11 @@ export interface SeriesPoint {
   cash: number;
   online: number;
   collected: number;
-  /** Cost of purchases from suppliers in this bucket; profit = sales - purchases. */
+  /** Cost of purchases from suppliers in this bucket. */
   purchases: number;
+  /** Running costs in this bucket. */
+  expenses: number;
+  deductions: Deductions;
 }
 
 export interface Report extends PeriodSummary {

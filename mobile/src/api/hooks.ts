@@ -3,9 +3,10 @@ import { useIsFocused } from '@react-navigation/native';
 import { useState } from 'react';
 import { saveOnce } from '../utils/saveOnce';
 import { filterBySearch } from '../utils/search';
-import { customersApi, dashboardApi, paymentsApi, purchasesApi, reportsApi, salesApi, suppliersApi } from './endpoints';
+import { customersApi, dashboardApi, expensesApi, paymentsApi, purchasesApi, reportsApi, salesApi, suppliersApi } from './endpoints';
 import type {
   CustomerInput,
+  ExpenseInput,
   PaymentInput,
   PurchaseInput,
   ReportKind,
@@ -31,6 +32,8 @@ export const queryKeys = {
   purchase: (id: string) => ['purchase', id] as const,
   supplierPayments: (supplierId: string) => ['supplierPayments', supplierId] as const,
   supplierLedger: (supplierId: string) => ['supplierLedger', supplierId] as const,
+  expenses: (from: string, to: string) => ['expenses', from, to] as const,
+  expense: (id: string) => ['expense', id] as const,
   report: (kind: ReportKind, params: object) => ['report', kind, params] as const,
 };
 
@@ -124,6 +127,12 @@ export const useSupplierPayments = (supplierId: string) =>
 
 export const useSupplierLedger = (supplierId: string) =>
   useQuery({ subscribed: useIsFocused(), queryKey: queryKeys.supplierLedger(supplierId), queryFn: () => suppliersApi.ledger(supplierId) });
+
+export const useExpenses = (from: string, to: string) =>
+  useQuery({ subscribed: useIsFocused(), queryKey: queryKeys.expenses(from, to), queryFn: () => expensesApi.list(from, to) });
+
+export const useExpense = (id: string) =>
+  useQuery({ subscribed: useIsFocused(), queryKey: queryKeys.expense(id), queryFn: () => expensesApi.get(id), enabled: !!id });
 
 export const useReport = (kind: ReportKind, params: { date?: string; from?: string; to?: string }) =>
   useQuery({ subscribed: useIsFocused(),
@@ -219,9 +228,32 @@ export function useAddSupplierPayment(supplierId: string) {
   return useSaveOnce((input: SupplierPaymentInput, key) => suppliersApi.addPayment(supplierId, input, key), invalidate);
 }
 
+export function useUpdateSupplierPayment(supplierId: string, paymentId: string) {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: (input: SupplierPaymentInput) => suppliersApi.updatePayment(supplierId, paymentId, input),
+    onSuccess: invalidate,
+  });
+}
+
 export function useDeleteSupplierPayment(supplierId: string) {
   const invalidate = useInvalidateAll();
   return useMutation({ mutationFn: (paymentId: string) => suppliersApi.removePayment(supplierId, paymentId), onSuccess: invalidate });
+}
+
+export function useCreateExpense() {
+  const invalidate = useInvalidateAll();
+  return useSaveOnce(expensesApi.create, invalidate);
+}
+
+export function useUpdateExpense(id: string) {
+  const invalidate = useInvalidateAll();
+  return useMutation({ mutationFn: (input: ExpenseInput) => expensesApi.update(id, input), onSuccess: invalidate });
+}
+
+export function useDeleteExpense() {
+  const invalidate = useInvalidateAll();
+  return useMutation({ mutationFn: (id: string) => expensesApi.remove(id), onSuccess: invalidate });
 }
 
 export function useCreatePurchase() {

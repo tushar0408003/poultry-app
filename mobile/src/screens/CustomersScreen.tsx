@@ -93,7 +93,7 @@ function CustomersList({ onOpen }: { onOpen: (id: string) => void }) {
         ) : error ? (
           <ErrorState message={errorMessage(error)} onRetry={refetch} />
         ) : (
-          <EmptyState icon="people-outline" message={search.trim() ? 'No customers match your search.' : 'No customers yet. Tap + to add one, or add one while entering a sale.'} />
+          <EmptyState icon="people-outline" message={search.trim() ? 'No customers match your search.' : 'No customers yet. Tap Add customer, or add one while entering a sale.'} />
         )
       }
       renderItem={({ item }) => (

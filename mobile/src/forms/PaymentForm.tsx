@@ -20,10 +20,10 @@ function makeSchema(maxPaise: number, limitLabel: string) {
         .min(1, 'Enter the amount')
         .refine((v) => (toPaise(v) ?? 0) > 0, 'Enter a valid amount (up to 2 decimals)')
         .refine((v) => (toPaise(v) ?? 0) <= maxPaise, `Amount cannot be more than the ${limitLabel.toLowerCase()} (${paiseToINR(maxPaise)})`),
-      paymentMode: z.enum(['CASH', 'ONLINE', 'SPLIT']),
+      paymentMode: z.enum(['CASH', 'ONLINE', 'SPLIT', 'DEDUCTION']),
       cashAmount: z.string().trim(), // the cash part of a split; the rest is online
       paymentDate: z.string(),
-      transactionReference: z.string().trim().max(100),
+      transactionReference: z.string().trim().max(100, 'Use at most 100 letters'),
     })
     .refine((v) => v.paymentMode !== 'SPLIT' || splitOnlinePaise(v.amount, v.cashAmount) !== null, {
       path: ['cashAmount'],
@@ -45,6 +45,7 @@ export function PaymentForm({
   maxLabel,
   initial,
   allowSplit,
+  deduction,
 }: {
   duePaise: number;
   minimumDate?: string;
@@ -62,6 +63,8 @@ export function PaymentForm({
   initial?: Omit<PaymentFormValues, 'cashAmount'>;
   /** Offer "Split": part cash, part online in one go. */
   allowSplit?: boolean;
+  /** An amount taken off the balance: no cash / online choice, a reason instead of a reference. */
+  deduction?: boolean;
 }) {
   const canPayMore = maxPaise > duePaise && !!maxLabel;
   const {
@@ -72,7 +75,7 @@ export function PaymentForm({
     formState: { errors, isSubmitting },
   } = useForm<PaymentFormValues>({
     resolver: zodResolver(makeSchema(canPayMore ? maxPaise : duePaise, canPayMore ? maxLabel! : dueLabel)),
-    defaultValues: { amount: '', paymentMode: 'CASH', paymentDate: todayString(), transactionReference: '', cashAmount: '', ...initial },
+    defaultValues: { amount: '', paymentMode: deduction ? 'DEDUCTION' : 'CASH', paymentDate: todayString(), transactionReference: '', cashAmount: '', ...initial },
   });
   useMoveDateToToday(!initial, () => getValues('paymentDate'), (d) => setValue('paymentDate', d));
   const cashPartRef = useRef<TextInputInstance>(null);
@@ -129,7 +132,7 @@ export function PaymentForm({
         )}
       </View>
 
-      <Field label="Payment mode">
+      {!deduction && <Field label="Payment mode">
         <Controller
           control={control}
           name="paymentMode"
@@ -149,7 +152,7 @@ export function PaymentForm({
             />
           )}
         />
-      </Field>
+      </Field>}
 
       {mode === 'SPLIT' && (
         <View style={styles.twoCol}>
@@ -182,7 +185,7 @@ export function PaymentForm({
         </View>
       )}
 
-      <Field label="Payment date">
+      <Field label={deduction ? 'Date' : 'Payment date'}>
         <Controller
           control={control}
           name="paymentDate"
@@ -191,12 +194,12 @@ export function PaymentForm({
       </Field>
 
       {mode !== 'CASH' && (
-        <Field label="Transaction reference (optional)">
+        <Field label={deduction ? 'Reason (optional)' : 'Transaction reference (optional)'} error={errors.transactionReference?.message}>
           <Controller
             control={control}
             name="transactionReference"
             render={({ field }) => (
-              <Input value={field.value} onChangeText={field.onChange} placeholder="UPI / bank reference" autoCapitalize="characters" />
+              <Input value={field.value} onChangeText={field.onChange} placeholder={deduction ? 'Discount, short weight, dead birds…' : 'UPI / bank reference'} autoCapitalize={deduction ? 'sentences' : 'characters'} />
             )}
           />
         </Field>
@@ -212,7 +215,7 @@ export function PaymentForm({
 
       {amountPaise > 0 && amountPaise <= duePaise && (
         <Text style={styles.after}>
-          Balance after this payment: <Text style={{ color: colors.due, fontWeight: '700' }}>{paiseToINR(duePaise - amountPaise)}</Text>
+          Balance after this {deduction ? 'deduction' : 'payment'}: <Text style={{ color: colors.due, fontWeight: '700' }}>{paiseToINR(duePaise - amountPaise)}</Text>
         </Text>
       )}
 

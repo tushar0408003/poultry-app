@@ -6,6 +6,8 @@ import { Sale } from '../sales/sale.schema';
 export enum PaymentMode {
   CASH = 'CASH',
   ONLINE = 'ONLINE',
+  /** Taken off the balance without money changing hands (discount, short weight…). Never counted as received or paid. */
+  DEDUCTION = 'DEDUCTION',
 }
 
 /**

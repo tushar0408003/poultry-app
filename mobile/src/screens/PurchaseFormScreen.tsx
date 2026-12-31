@@ -176,15 +176,15 @@ export function PurchaseFormScreen({ route, navigation }: RootScreenProps<'Purch
       <Field label="Date" error={errors.purchaseDate?.message}>
         <Controller control={control} name="purchaseDate" render={({ field }) => <DateField value={field.value} onChange={field.onChange} />} />
       </Field>
-      {text('weight', 'Weight (kg)', { keyboardType: 'decimal-pad', autoFocus: !id, placeholder: 'e.g. 250.5' })}
+      {text('weight', 'Weight', { keyboardType: 'decimal-pad', autoFocus: !id, placeholder: '0', suffix: 'kg', accessibilityLabel: 'Weight in kilograms' })}
       {text(
         'rate',
-        'Rate ₹ per kg',
-        { keyboardType: 'decimal-pad' },
+        'Rate',
+        { keyboardType: 'decimal-pad', placeholder: '0', prefix: '₹', suffix: 'per kg', accessibilityLabel: 'Rate in rupees per kilogram' },
         supplierRate > 0 ? `Supplier rate: ${paiseToINR(Math.round(supplierRate * 100))}/kg` : undefined,
       )}
-      {text('cashPaid', 'Cash paid ₹ (optional)', { keyboardType: 'decimal-pad', placeholder: '0' })}
-      {text('onlinePaid', 'Online paid ₹ (optional)', { keyboardType: 'decimal-pad', placeholder: '0' })}
+      {text('cashPaid', 'Cash paid (optional)', { keyboardType: 'decimal-pad', placeholder: '0', prefix: '₹', accessibilityLabel: 'Cash paid in rupees' })}
+      {text('onlinePaid', 'Online paid (optional)', { keyboardType: 'decimal-pad', placeholder: '0', prefix: '₹', accessibilityLabel: 'Online paid in rupees' })}
 
       {calc.totalPaise > 0 && (
         <Card style={{ marginBottom: spacing.lg }}>

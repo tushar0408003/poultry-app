@@ -16,7 +16,7 @@ import { formatINR } from '../utils/money';
  * outstanding, then the oldest unpaid sales, with one payment record per target.
  */
 export function CollectPaymentScreen({ route, navigation }: RootScreenProps<'CollectPayment'>) {
-  const { customerId } = route.params;
+  const { customerId, deduction } = route.params;
   const { data: customer, isLoading, error, refetch } = useCustomer(customerId);
   const allocate = useAllocatePayment(customerId);
   const [submitError, setSubmitError] = useState<string>();
@@ -28,12 +28,14 @@ export function CollectPaymentScreen({ route, navigation }: RootScreenProps<'Col
   return (
     <Screen>
       <Text style={styles.shop}>{customer.ownerName}</Text>
-      <Text style={styles.hint}>This pays old dues first, then the oldest unpaid sales.</Text>
+      <Text style={styles.hint}>{deduction ? 'Lowers what they owe without any money received. It comes off' : 'This pays'} old dues first, then the oldest unpaid sales.</Text>
       <PaymentForm
-        allowSplit
+        allowSplit={!deduction}
+        deduction={deduction}
+        amountLabel={deduction ? 'Amount to deduct' : undefined}
         duePaise={Math.round(customer.stats.outstandingBalance * 100)}
         submitError={submitError}
-        submitLabel="Save payment"
+        submitLabel={deduction ? 'Save deduction' : 'Save payment'}
         onSubmit={async (input) => {
           setSubmitError(undefined);
           try {
@@ -43,7 +45,9 @@ export function CollectPaymentScreen({ route, navigation }: RootScreenProps<'Col
             // One id per receipt: a cash + online split is two.
             const receipts = [...new Map(res.payments.map((p) => [p.receiptId, p.id])).values()];
             toast({
-              message: `${formatINR(res.totalAllocated)} received from ${customer.ownerName}, applied to ${n} sale${n === 1 ? '' : 's'}${old}.`,
+              message: deduction
+                ? `${formatINR(res.totalAllocated)} deducted for ${customer.ownerName}.`
+                : `${formatINR(res.totalAllocated)} received from ${customer.ownerName}, applied to ${n} sale${n === 1 ? '' : 's'}${old}.`,
               // Deleting one record of a receipt removes all of that receipt.
               undo: async () => {
                 for (const id of receipts) await paymentsApi.remove(id);

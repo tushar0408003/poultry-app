@@ -8,6 +8,9 @@ import type { CollectionBucket, CollectionTotals, CustomerPaymentStats, PaymentW
 
 const byMode = (mode: PaymentMode) => ({ $sum: { $cond: [{ $eq: ['$paymentMode', mode] }, paiseOf('$amount'), 0] } });
 
+/** Money that really came in, not deductions. */
+const RECEIVED = { paymentMode: { $ne: PaymentMode.DEDUCTION } };
+
 @Injectable()
 export class PaymentsRepository {
   constructor(@InjectModel(Payment.name) private readonly model: Model<Payment>) {}
@@ -52,16 +55,16 @@ export class PaymentsRepository {
     return [items, total];
   }
 
-  /** Recomputes cash/online totals of a sale from its payment records. */
-  async totalsForSale(saleId: Types.ObjectId, session?: ClientSession): Promise<{   cashPaise: number; onlinePaise: number }> {
+  /** Recomputes cash/online/deduction totals of a sale from its payment records. */
+  async totalsForSale(saleId: Types.ObjectId, session?: ClientSession): Promise<{ cashPaise: number; onlinePaise: number; deductionPaise: number }> {
     const [row] = await this.model
-      .aggregate<{ cashPaise: number; onlinePaise: number }>([
+      .aggregate<{ cashPaise: number; onlinePaise: number; deductionPaise: number }>([
         { $match: { saleId } },
-        { $group: { _id: null, cashPaise: byMode(PaymentMode.CASH), onlinePaise: byMode(PaymentMode.ONLINE) } },
+        { $group: { _id: null, cashPaise: byMode(PaymentMode.CASH), onlinePaise: byMode(PaymentMode.ONLINE), deductionPaise: byMode(PaymentMode.DEDUCTION) } },
       ])
       .session(session ?? null)
       .exec();
-    return { cashPaise: row?.cashPaise ?? 0, onlinePaise: row?.onlinePaise ?? 0 };
+    return { cashPaise: row?.cashPaise ?? 0, onlinePaise: row?.onlinePaise ?? 0, deductionPaise: row?.deductionPaise ?? 0 };
   }
 
   /** Per customer: payments against outstanding (no sale) by mode, and the latest payment date. No ids = everyone. */
@@ -77,7 +80,8 @@ export class PaymentsRepository {
             _id: '$customerId',
             cashPaise: againstOutstanding(PaymentMode.CASH),
             onlinePaise: againstOutstanding(PaymentMode.ONLINE),
-            lastPaymentDate: { $max: '$paymentDate' },
+            deductionPaise: againstOutstanding(PaymentMode.DEDUCTION),
+            lastPaymentDate: { $max: { $cond: [{ $ne: ['$paymentMode', PaymentMode.DEDUCTION] }, '$paymentDate', null] } },
           },
         },
       ])
@@ -119,7 +123,7 @@ export class PaymentsRepository {
       .exec();
   }
 
-  /** Money collected in the range, by payment date (not sale date). */
+  /** Money collected (and deductions given) in the range, by payment date (not sale date). */
   async totalsForRange(range: DateRange): Promise<CollectionTotals> {
     const [row] = await this.model
       .aggregate<CollectionTotals>([
@@ -127,15 +131,16 @@ export class PaymentsRepository {
         {
           $group: {
             _id: null,
-            count: { $sum: 1 },
+            count: { $sum: { $cond: [{ $ne: ['$paymentMode', PaymentMode.DEDUCTION] }, 1, 0] } },
             cashPaise: byMode(PaymentMode.CASH),
             onlinePaise: byMode(PaymentMode.ONLINE),
+            deductionPaise: byMode(PaymentMode.DEDUCTION),
           },
         },
         { $project: { _id: 0 } },
       ])
       .exec();
-    return row ?? { count: 0, cashPaise: 0, onlinePaise: 0 };
+    return row ?? { count: 0, cashPaise: 0, onlinePaise: 0, deductionPaise: 0 };
   }
 
   series(range: DateRange, format: '%Y-%m-%d' | '%Y-%m', filter: QueryFilter<Payment> = {}): Promise<CollectionBucket[]> {
@@ -147,6 +152,7 @@ export class PaymentsRepository {
             _id: { $dateToString: { date: '$paymentDate', format, timezone: 'UTC' } },
             cashPaise: byMode(PaymentMode.CASH),
             onlinePaise: byMode(PaymentMode.ONLINE),
+            deductionPaise: byMode(PaymentMode.DEDUCTION),
           },
         },
       ])
@@ -155,7 +161,7 @@ export class PaymentsRepository {
 
   recent(onOrBefore: Date, limit: number): Promise<PaymentWithCustomer[]> {
     return this.model
-      .find({ paymentDate: { $lte: onOrBefore } })
+      .find({ paymentDate: { $lte: onOrBefore }, ...RECEIVED })
       .sort({ paymentDate: -1, createdAt: -1, _id: -1 })
       .limit(limit)
       .populate('customerId', 'ownerName phone')

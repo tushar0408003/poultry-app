@@ -10,6 +10,7 @@ import { validateEnv } from './config/env.validation';
 import { CustomersModule } from './customers/customers.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { DatabaseModule } from './database/database.module';
+import { ExpensesModule } from './expenses/expenses.module';
 import { PaymentsModule } from './payments/payments.module';
 import { PurchasesModule } from './purchases/purchases.module';
 import { ReportsModule } from './reports/reports.module';
@@ -45,6 +46,7 @@ class HealthController {
     CustomersModule,
     SuppliersModule,
     PurchasesModule,
+    ExpensesModule,
     SalesModule,
     PaymentsModule,
     ReportsModule,

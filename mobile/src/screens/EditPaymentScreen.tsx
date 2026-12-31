@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text } from 'react-native';
 import { errorMessage } from '../api/client';
 import { useCustomer, useDeletePayment, usePaymentReceipt, useUpdatePayment } from '../api/hooks';
@@ -9,6 +9,7 @@ import type { RootScreenProps } from '../navigation/types';
 import { colors, font, spacing } from '../theme';
 import { formatDate } from '../utils/dates';
 import { formatINR } from '../utils/money';
+import { modeName } from '../utils/receipts';
 import { useToast } from '../components/Toast';
 
 /** Change or delete one payment the user entered (all its parts at once). */
@@ -20,6 +21,12 @@ export function EditPaymentScreen({ route, navigation }: RootScreenProps<'EditPa
   const remove = useDeletePayment();
   const toast = useToast();
   const [submitError, setSubmitError] = useState<string>();
+  const deduction = payment?.paymentMode === 'DEDUCTION';
+  const noun = deduction ? 'deduction' : 'payment';
+
+  useLayoutEffect(() => {
+    navigation.setOptions({ title: `Edit ${noun}` });
+  }, [navigation, noun]);
 
   if (isLoading || customer.isLoading) return <Loading />;
   if (error || !payment) return <ErrorState message={errorMessage(error)} onRetry={refetch} />;
@@ -29,8 +36,8 @@ export function EditPaymentScreen({ route, navigation }: RootScreenProps<'EditPa
 
   const confirmDelete = () =>
     Alert.alert(
-      'Delete this payment?',
-      `${formatINR(payment.amount)} ${payment.paymentMode === 'CASH' ? 'cash' : 'online'} on ${formatDate(payment.paymentDate)}.` +
+      `Delete this ${noun}?`,
+      `${formatINR(payment.amount)} ${modeName(payment.paymentMode).toLowerCase()} on ${formatDate(payment.paymentDate)}.` +
         '\n\nThe customer’s balance goes back up by this amount.',
       [
         { text: 'Cancel', style: 'cancel' },
@@ -41,7 +48,7 @@ export function EditPaymentScreen({ route, navigation }: RootScreenProps<'EditPa
             remove
               .mutateAsync(id)
               .then(() => {
-                toast({ message: 'Payment deleted' });
+                toast({ message: deduction ? 'Deduction deleted' : 'Payment deleted' });
                 navigation.goBack();
               })
               .catch((e) => Alert.alert('Could not delete', errorMessage(e))),
@@ -54,7 +61,9 @@ export function EditPaymentScreen({ route, navigation }: RootScreenProps<'EditPa
       <Text style={styles.name}>{customer.data?.ownerName ?? payment.customer?.ownerName ?? 'Customer'}</Text>
       <PaymentForm
         duePaise={owedPaise}
-        dueLabel="Owed before this payment"
+        deduction={deduction}
+        amountLabel={deduction ? 'Amount to deduct' : undefined}
+        dueLabel={`Owed before this ${noun}`}
         initial={{
           amount: String(payment.amount),
           paymentMode: payment.paymentMode,
@@ -80,7 +89,7 @@ export function EditPaymentScreen({ route, navigation }: RootScreenProps<'EditPa
         hitSlop={8}
         style={({ pressed }) => [styles.delete, (pressed || remove.isPending) && { opacity: 0.6 }]}
       >
-        <Text style={styles.deleteText}>{remove.isPending ? 'Deleting…' : 'Delete this payment'}</Text>
+        <Text style={styles.deleteText}>{remove.isPending ? 'Deleting…' : `Delete this ${noun}`}</Text>
       </Pressable>
     </Screen>
   );

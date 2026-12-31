@@ -31,6 +31,7 @@ export interface CustomerPaymentStats {
   /** Paid against outstanding only. */
   cashPaise: number;
   onlinePaise: number;
+  deductionPaise: number;
   lastPaymentDate: Date | null;
 }
 
@@ -38,10 +39,12 @@ export interface CollectionTotals {
   count: number;
   cashPaise: number;
   onlinePaise: number;
+  deductionPaise: number;
 }
 
 export interface CollectionBucket {
   _id: string;
   cashPaise: number;
   onlinePaise: number;
+  deductionPaise: number;
 }

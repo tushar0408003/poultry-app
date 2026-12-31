@@ -6,8 +6,9 @@ import { SalesRepository } from './sales.repository';
 import type { SaleTotals } from './sales.interfaces';
 
 /** Takes integer paise (exact math), returns rupees (the stored unit). */
-export function computeTotals(totalAmountPaise: number, cashPaise: number, onlinePaise: number): SaleTotals {
-  const totalPaidPaise = cashPaise + onlinePaise;
+export function computeTotals(totalAmountPaise: number, cashPaise: number, onlinePaise: number, deductionPaise = 0): SaleTotals {
+  // totalPaid is everything that settles the sale; what is above cash + online is deductions.
+  const totalPaidPaise = cashPaise + onlinePaise + deductionPaise;
   return {
     cashPaid: paiseToRupees(cashPaise),
     onlinePaid: paiseToRupees(onlinePaise),
@@ -30,10 +31,10 @@ export class SaleLedger {
 
   /** totalAmount is the sale's stored total, in rupees. */
   async sync(saleId: Types.ObjectId, totalAmount: number, session?: ClientSession): Promise<SaleTotals> {
-    const { cashPaise, onlinePaise } = await this.payments.totalsForSale(saleId, session);
+    const { cashPaise, onlinePaise, deductionPaise } = await this.payments.totalsForSale(saleId, session);
     // shortcut: services check amounts before writing, but two payments saved at the same moment could
     // together pay a sale above its amount; the extra then counts as old dues. Lock the sale if that shows up.
-    const totals = computeTotals(rupeesToPaise(totalAmount), cashPaise, onlinePaise);
+    const totals = computeTotals(rupeesToPaise(totalAmount), cashPaise, onlinePaise, deductionPaise);
     await this.sales.updateById(saleId, totals, session);
     return totals;
   }

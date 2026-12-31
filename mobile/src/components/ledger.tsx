@@ -4,6 +4,7 @@ import type { Payment, PaymentStatus, Sale } from '../api/types';
 import { colors, font, gutter, radius, spacing } from '../theme';
 import { formatDateShort } from '../utils/dates';
 import { formatINR, formatKg, paiseToINR, saleDuePaise } from '../utils/money';
+import { modeName } from '../utils/receipts';
 
 const STATUS_STYLE: Record<PaymentStatus, { fg: string; bg: string; label: string }> = {
   PAID: { fg: colors.received, bg: colors.receivedBg, label: 'Paid' },
@@ -42,7 +43,7 @@ export function DayHeader({ date, children }: { date: string; children?: React.R
   );
 }
 
-/** One sale in a list: customer (or date), weight, total and status. */
+/** One sale in a list: customer (under a DayHeader) or date, weight, total and status. */
 export function SaleRow({
   sale,
   onPress,
@@ -65,7 +66,6 @@ export function SaleRow({
       </View>
       <View style={styles.rowTop}>
         <Text style={styles.sub}>
-          {showCustomer ? `${formatDateShort(sale.saleDate)} · ` : ''}
           {formatKg(sale.weight)}
         </Text>
         <SaleBadge sale={sale} />
@@ -88,7 +88,9 @@ export function PaymentRow({
   last?: boolean;
 }) {
   const online = payment.paymentMode === 'ONLINE';
-  const mode = payment.modeLabel ?? (online ? 'Online' : 'Cash');
+  const deduction = payment.paymentMode === 'DEDUCTION';
+  const mode = payment.modeLabel ?? modeName(payment.paymentMode);
+  const tone = online ? { fg: colors.online, bg: colors.onlineBg } : deduction ? { fg: colors.partial, bg: colors.partialBg } : { fg: colors.received, bg: colors.receivedBg };
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
@@ -96,22 +98,21 @@ export function PaymentRow({
       onPress={onPress}
       style={({ pressed }) => [styles.paymentRow, last && styles.lastRow, pressed && { opacity: 0.7 }]}
     >
-      <View style={[styles.modeIcon, { backgroundColor: online ? colors.onlineBg : colors.receivedBg }]}>
-        <Ionicons name={online ? 'phone-portrait-outline' : 'cash-outline'} size={20} color={online ? colors.online : colors.received} />
+      <View style={[styles.modeIcon, { backgroundColor: tone.bg }]}>
+        <Ionicons name={online ? 'phone-portrait-outline' : deduction ? 'remove-circle-outline' : 'cash-outline'} size={20} color={tone.fg} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.rowTitle} numberOfLines={1}>
           {showCustomer ? (payment.customer?.ownerName ?? 'Unknown customer') : mode}
         </Text>
         <Text style={styles.sub}>
-          {formatDateShort(payment.paymentDate)}
-          {showCustomer ? ` · ${mode}` : ''}
-          {payment.transactionReference ? ` · Ref ${payment.transactionReference}` : ''}
+          {showCustomer ? mode : formatDateShort(payment.paymentDate)}
+          {payment.transactionReference ? ` · ${deduction ? '' : 'Ref '}${payment.transactionReference}` : ''}
         </Text>
         {payment.split ? <Text style={styles.sub}>{payment.split}</Text> : null}
-        {payment.covers ? <Text style={styles.sub}>Paid {payment.covers}</Text> : null}
+        {payment.covers ? <Text style={styles.sub}>{deduction ? 'Taken off' : 'Paid'} {payment.covers}</Text> : null}
       </View>
-      <Text style={[styles.amount, styles.green]}>+{formatINR(payment.amount)}</Text>
+      <Text style={[styles.amount, deduction ? { color: colors.partial } : styles.green]}>{deduction ? '−' : '+'}{formatINR(payment.amount)}</Text>
       {onPress && <Ionicons name="chevron-forward" size={18} color={colors.textMuted} style={{ marginLeft: spacing.sm }} />}
     </Pressable>
   );

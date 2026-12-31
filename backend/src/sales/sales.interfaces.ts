@@ -26,6 +26,8 @@ export interface SaleResponse {
   totalAmount: number;
   cashReceived: number;
   onlineReceived: number;
+  /** Taken off this sale without money: due = totalAmount - cash - online - deduction. */
+  deduction: number;
   status: PaymentStatus;
   notes: string;
 }

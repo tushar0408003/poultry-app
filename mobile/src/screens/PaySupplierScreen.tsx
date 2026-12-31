@@ -13,7 +13,7 @@ import { formatINR } from '../utils/money';
 
 /** Record money paid to a supplier against their balance. */
 export function PaySupplierScreen({ route, navigation }: RootScreenProps<'PaySupplier'>) {
-  const { supplierId } = route.params;
+  const { supplierId, deduction } = route.params;
   const { data: supplier, isLoading, error, refetch } = useSupplier(supplierId);
   const pay = useAddSupplierPayment(supplierId);
   const [submitError, setSubmitError] = useState<string>();
@@ -25,17 +25,19 @@ export function PaySupplierScreen({ route, navigation }: RootScreenProps<'PaySup
   return (
     <Screen>
       <Text style={styles.name}>{supplier.ownerName}</Text>
+      {deduction && <Text style={styles.hint}>Lowers what you owe without any money paid.</Text>}
       <PaymentForm
         duePaise={Math.max(Math.round(supplier.stats.balance * 100), 0)}
         dueLabel="Balance to pay"
-        amountLabel="Amount paid"
+        deduction={deduction}
+        amountLabel={deduction ? 'Amount to deduct' : 'Amount paid'}
         submitError={submitError}
-        submitLabel="Save payment"
+        submitLabel={deduction ? 'Save deduction' : 'Save payment'}
         onSubmit={async (input) => {
           setSubmitError(undefined);
           try {
             const p = await pay.mutateAsync(input);
-            toast({ message: `${formatINR(p.amount)} paid to ${supplier.ownerName}.`, undo: () => suppliersApi.removePayment(supplierId, p.id) });
+            toast({ message: deduction ? `${formatINR(p.amount)} deducted from ${supplier.ownerName}.` : `${formatINR(p.amount)} paid to ${supplier.ownerName}.`, undo: () => suppliersApi.removePayment(supplierId, p.id) });
             navigation.goBack();
           } catch (e) {
             setSubmitError(errorMessage(e));
@@ -48,4 +50,5 @@ export function PaySupplierScreen({ route, navigation }: RootScreenProps<'PaySup
 
 const styles = StyleSheet.create({
   name: { fontSize: font.title, fontWeight: '700', color: colors.text, marginBottom: spacing.md },
+  hint: { fontSize: font.small, color: colors.textMuted, marginTop: -spacing.sm, marginBottom: spacing.lg },
 });
