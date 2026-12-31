@@ -38,7 +38,7 @@ export function CustomerFormScreen({ route, navigation }: RootScreenProps<'Custo
     handleSubmit,
     reset,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<CustomerFormValues>({
     resolver: zodResolver(schema),
     defaultValues: { ownerName: '', phone: '', address: '', outstanding: '' },
@@ -47,11 +47,12 @@ export function CustomerFormScreen({ route, navigation }: RootScreenProps<'Custo
   useLayoutEffect(() => navigation.setOptions({ title: id ? 'Edit customer' : 'New customer' }), [navigation, id]);
 
   useEffect(() => {
-    if (existing.data) {
+    // A background refresh must not overwrite what is being typed.
+    if (existing.data && !isDirty) {
       const { ownerName, phone, address, outstanding } = existing.data;
       reset({ ownerName, phone, address, outstanding: String(outstanding) });
     }
-  }, [existing.data, reset]);
+  }, [existing.data, isDirty, reset]);
 
   if (id && existing.isLoading) return <Loading />;
 

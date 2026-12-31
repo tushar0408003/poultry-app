@@ -1,11 +1,15 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import axios from 'axios';
 import { StatusBar } from 'expo-status-bar';
+import { AppState } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppLock } from './src/auth/AppLock';
 import { AuthProvider } from './src/auth/AuthContext';
 import { ToastProvider } from './src/components/Toast';
 import { RootNavigator } from './src/navigation/RootNavigator';
+
+// Coming back to the app reloads what is on screen if it is older than staleTime (entries from another phone).
+AppState.addEventListener('change', (state) => focusManager.setFocused(state === 'active'));
 
 const queryClient = new QueryClient({
   defaultOptions: {

@@ -71,7 +71,7 @@ export function PurchaseFormScreen({ route, navigation }: RootScreenProps<'Purch
     setValue,
     setError,
     getValues,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<PurchaseFormValues>({
     resolver: zodResolver(schema),
     defaultValues: { purchaseDate: todayString(), weight: '', rate: '', cashPaid: '', onlinePaid: '', notes: '' },
@@ -100,7 +100,8 @@ export function PurchaseFormScreen({ route, navigation }: RootScreenProps<'Purch
   // Edit: load the purchase as saved, including the rate it was made at.
   useEffect(() => {
     const p = existing.data;
-    if (!p) return;
+    // A background refresh must not overwrite what is being typed.
+    if (!p || isDirty) return;
     reset({
       purchaseDate: p.purchaseDate,
       weight: toInputString(p.weight),
@@ -109,7 +110,7 @@ export function PurchaseFormScreen({ route, navigation }: RootScreenProps<'Purch
       onlinePaid: p.onlinePaid ? toInputString(p.onlinePaid) : '',
       notes: p.notes,
     });
-  }, [existing.data, reset]);
+  }, [existing.data, isDirty, reset]);
 
   if (supplier.isLoading || (id && existing.isLoading)) return <Loading />;
 

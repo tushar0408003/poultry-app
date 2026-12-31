@@ -47,7 +47,7 @@ export function SupplierFormScreen({ route, navigation }: RootScreenProps<'Suppl
     handleSubmit,
     reset,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<SupplierFormValues>({
     resolver: zodResolver(schema),
     defaultValues: { ownerName: '', phone: '', address: '', rate: '', weight: '', outstanding: '' },
@@ -63,11 +63,12 @@ export function SupplierFormScreen({ route, navigation }: RootScreenProps<'Suppl
   useLayoutEffect(() => navigation.setOptions({ title: id ? 'Edit supplier' : 'New supplier' }), [navigation, id]);
 
   useEffect(() => {
-    if (existing.data) {
+    // A background refresh must not overwrite what is being typed.
+    if (existing.data && !isDirty) {
       const { ownerName, phone, address, rate, weight, outstanding } = existing.data;
       reset({ ownerName, phone, address, rate: String(rate), weight: weight ? String(weight) : '', outstanding: String(outstanding) });
     }
-  }, [existing.data, reset]);
+  }, [existing.data, isDirty, reset]);
 
   if (id && existing.isLoading) return <Loading />;
 
