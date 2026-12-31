@@ -84,26 +84,22 @@ export function HeroStat({
 
 export type StripItem = { label: string; value: string; color?: string; footnote?: string };
 
-/** Small numbers side by side in one card, so they read as supporting detail. */
+/** Supporting numbers in one card, one per line: side by side, lakh amounts did not fit a phone's width. */
 export function StatStrip({ items }: { items: StripItem[] }) {
   return (
     <View style={styles.strip}>
       {items.map((it, i) => (
         <View
           key={it.label}
-          style={[styles.stripCell, i < items.length - 1 && styles.stripDivider]}
+          style={[styles.stripRow, i < items.length - 1 && styles.stripDivider]}
           accessible
           accessibilityLabel={`${it.label}: ${it.value}${it.footnote ? `, ${it.footnote}` : ''}`}
         >
-          <Text style={styles.stripLabel}>{it.label}</Text>
-          <Text style={[styles.stripValue, it.color ? { color: it.color } : null]} numberOfLines={1} adjustsFontSizeToFit>
-            {it.value}
-          </Text>
-          {it.footnote ? (
-            <Text style={styles.footnote} numberOfLines={2}>
-              {it.footnote}
-            </Text>
-          ) : null}
+          <View style={{ flex: 1 }}>
+            <Text style={styles.stripLabel}>{it.label}</Text>
+            {it.footnote ? <Text style={styles.footnote}>{it.footnote}</Text> : null}
+          </View>
+          <Text style={[styles.stripValue, it.color ? { color: it.color } : null]}>{it.value}</Text>
         </View>
       ))}
     </View>
@@ -116,10 +112,10 @@ const styles = StyleSheet.create({
   heroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   heroLabel: { fontSize: font.label, fontWeight: '600', color: colors.textMuted },
   heroValue: { fontSize: 32, fontWeight: '700', letterSpacing: -0.5, marginTop: 2, fontVariant: ['tabular-nums'] },
-  strip: { flexDirection: 'row', backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg },
-  stripCell: { flex: 1, padding: spacing.md + 2, gap: 2 },
-  stripDivider: { borderRightWidth: 1, borderRightColor: colors.border },
-  stripLabel: { fontSize: font.small, fontWeight: '600', color: colors.textMuted },
+  strip: { backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg },
+  stripRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
+  stripDivider: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  stripLabel: { fontSize: font.body, fontWeight: '600', color: colors.textMuted },
   stripValue: { fontSize: font.title, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.md },
   card: { width: '48.5%', borderRadius: radius.md, padding: spacing.md, minHeight: 96, justifyContent: 'space-between' },

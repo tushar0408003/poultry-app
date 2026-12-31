@@ -114,16 +114,16 @@ function BalanceSheet({
           <SectionTitle>Every entry, oldest first</SectionTitle>
         </>
       }
-      renderItem={({ item, index }) => <LedgerRow entry={item} first={index === 0} last={index === data.entries.length - 1} />}
+      renderItem={({ item, index }) => <LedgerRow entry={item} first={index === 0} last={index === data.entries.length - 1} paidLabel={l.paid} />}
       ListEmptyComponent={<EmptyState message={l.empty} />}
     />
   );
 }
 
-/** One passbook line: what happened, + or − amount, and the balance after it. */
-function LedgerRow({ entry: e, first, last }: { entry: Entry; first: boolean; last: boolean }) {
-  // A sale / purchase can carry money paid at the time too, so only a line with nothing added is a plain payment.
-  const paid = e.debit === 0;
+/** One passbook entry: what happened with its + or − amount, then the balance after it on its own line. */
+function LedgerRow({ entry: e, first, last, paidLabel }: { entry: Entry; first: boolean; last: boolean; paidLabel: string }) {
+  // A sale / purchase can carry money paid at the time too, so only a dated line with nothing added is a plain payment (old dues have no date).
+  const paid = e.debit === 0 && !!e.date;
   const opening = !e.date;
   const tone = paid ? { fg: colors.received, bg: colors.receivedBg } : opening ? { fg: colors.textMuted, bg: colors.surface } : { fg: colors.sales, bg: colors.salesBg };
   const detail = [
@@ -139,17 +139,21 @@ function LedgerRow({ entry: e, first, last }: { entry: Entry; first: boolean; la
         <Ionicons name={paid ? 'cash-outline' : opening ? 'time-outline' : 'receipt-outline'} size={20} color={tone.fg} />
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={styles.desc} numberOfLines={2}>
-          {e.description}
-        </Text>
+        <View style={styles.line}>
+          <Text style={styles.desc}>{e.description}</Text>
+          <Text style={[styles.amount, { color: tone.fg }]}>{paid ? `− ${formatINR(e.credit)}` : `+ ${formatINR(e.debit)}`}</Text>
+        </View>
         {detail ? <Text style={styles.sub}>{detail}</Text> : null}
-      </View>
-      <View style={styles.right}>
-        <Text style={[styles.amount, { color: tone.fg }]} numberOfLines={1} adjustsFontSizeToFit>{paid ? `− ${formatINR(e.credit)}` : `+ ${formatINR(e.debit)}`}</Text>
-        {!paid && e.credit > 0 && <Text style={[styles.sub, { color: colors.received, fontWeight: '700' }]}>− {formatINR(e.credit)} paid</Text>}
-        <Text style={styles.sub} numberOfLines={1} adjustsFontSizeToFit>
-          Balance <Text style={{ color: balanceColor(e.balance), fontWeight: '700' }}>{formatINR(e.balance)}</Text>
-        </Text>
+        {!paid && e.credit > 0 && (
+          <View style={styles.line}>
+            <Text style={[styles.sub, { flex: 1 }]}>{paidLabel}</Text>
+            <Text style={[styles.amount, { color: colors.received }]}>− {formatINR(e.credit)}</Text>
+          </View>
+        )}
+        <View style={styles.line}>
+          <Text style={[styles.sub, { flex: 1 }]}>Balance</Text>
+          <Text style={[styles.amount, { color: balanceColor(e.balance) }]}>{formatINR(e.balance)}</Text>
+        </View>
       </View>
     </View>
   );
@@ -163,7 +167,7 @@ const styles = StyleSheet.create({
   row: {
     backgroundColor: colors.background,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: spacing.md,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
@@ -175,8 +179,8 @@ const styles = StyleSheet.create({
   rowFirst: { borderTopWidth: 1, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
   rowLast: { borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },
   icon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  desc: { fontSize: font.body, fontWeight: '700', color: colors.text },
+  line: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.md },
+  desc: { flex: 1, fontSize: font.body, fontWeight: '700', color: colors.text },
   sub: { fontSize: font.small, color: colors.textMuted, marginTop: 2 },
-  right: { alignItems: 'flex-end', maxWidth: '45%', flexShrink: 0 },
   amount: { fontSize: font.body, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });
